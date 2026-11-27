@@ -181,6 +181,8 @@ Route::middleware(['auth', 'role:1'])->prefix('superadmin')->name('superadmin.')
     Route::get('inventario/{producto}', [SuperadminInventarioController::class, 'show'])->name('inventario.show');
     Route::post('inventario/{producto}/entrada', [SuperadminInventarioController::class, 'storeEntrada'])->name('inventario.entrada');
     Route::post('inventario/{producto}/salida', [SuperadminInventarioController::class, 'storeSalida'])->name('inventario.salida');
+    Route::post('inventario/{producto}/imagen', [SuperadminInventarioController::class, 'actualizarImagen'])->name('inventario.imagen.update');
+    Route::delete('inventario/{producto}/imagen', [SuperadminInventarioController::class, 'eliminarImagen'])->name('inventario.imagen.delete');
     Route::put('inventario/movimiento/{movimiento}', [SuperadminInventarioController::class, 'updateMovimiento'])->name('inventario.movimiento.update');
 
     // ── Módulo Cronograma de Espacios ──
@@ -255,6 +257,8 @@ Route::middleware(['auth', 'role:2'])->prefix('operativo')->name('operativo.')->
     Route::get('inventario/{producto}', [OperativoInventarioController::class, 'show'])->name('inventario.show');
     Route::post('inventario/{producto}/entrada', [OperativoInventarioController::class, 'storeEntrada'])->name('inventario.entrada');
     Route::post('inventario/{producto}/salida', [OperativoInventarioController::class, 'storeSalida'])->name('inventario.salida');
+    Route::post('inventario/{producto}/imagen', [OperativoInventarioController::class, 'actualizarImagen'])->name('inventario.imagen.update');
+    Route::delete('inventario/{producto}/imagen', [OperativoInventarioController::class, 'eliminarImagen'])->name('inventario.imagen.delete');
     Route::put('inventario/movimiento/{movimiento}', [OperativoInventarioController::class, 'updateMovimiento'])->name('inventario.movimiento.update');
 
     // Transferencias y shows

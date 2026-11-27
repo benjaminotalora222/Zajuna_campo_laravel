@@ -69,22 +69,50 @@
     {{-- INFO PRODUCTO + STOCK + CÓDIGO DE BARRAS --}}
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-6">
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-5">
-            <div>
-                <div class="flex items-center gap-3">
-                    <h1 class="text-2xl font-extrabold text-gray-900">{{ $producto->nombre }}</h1>
-                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-800">{{ $producto->categoria }}</span>
-                </div>
-                <div class="flex flex-wrap items-center gap-y-1 gap-x-3 text-sm mt-1" style="color:#5a5a4f;">
-                    <span>Proveedor: <strong>{{ $producto->proveedor?->nombre ?? '—' }}</strong></span>
-                    <span>·</span>
-                    @if($producto->codigoBarras)
-                        <span class="flex items-center gap-1 font-mono text-xs bg-gray-100 px-2.5 py-0.5 rounded-md text-gray-800">
-                            <svg class="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h2M4 10h1M4 14h2M4 18h1M9 6h1M9 10h2M9 14h1M9 18h2M14 6h2M14 10h1M14 14h2M14 18h1M19 6h1M19 10h2M19 14h1M19 18h2"/></svg>
-                            {{ $producto->codigoBarras }}
-                        </span>
+            <div class="flex items-center gap-4">
+                {{-- Imagen del producto con botón para cambiar/añadir --}}
+                <div class="relative group shrink-0">
+                    @if($producto->imagen)
+                        <img src="{{ Storage::url($producto->imagen) }}" alt="{{ $producto->nombre }}"
+                             class="w-20 h-20 rounded-2xl object-cover border border-gray-200 shadow-xs">
                     @else
-                        <span class="text-xs italic text-gray-400">Sin código de barras</span>
+                        <div class="w-20 h-20 rounded-2xl bg-gray-100 border border-dashed border-gray-300 flex flex-col items-center justify-center text-gray-400">
+                            <svg class="w-8 h-8 opacity-40" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                            <span class="text-[9px] font-medium mt-0.5">Sin imagen</span>
+                        </div>
                     @endif
+                    <button type="button" onclick="abrirModalImagenProducto()"
+                            class="absolute inset-0 bg-black/55 text-white rounded-2xl flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-bold p-1 text-center cursor-pointer"
+                            title="Cambiar o añadir imagen">
+                        <svg class="w-4 h-4 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125"/></svg>
+                        {{ $producto->imagen ? 'Cambiar' : 'Añadir' }}
+                    </button>
+                </div>
+
+                <div>
+                    <div class="flex items-center gap-3">
+                        <h1 class="text-2xl font-extrabold text-gray-900">{{ $producto->nombre }}</h1>
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-800">{{ $producto->categoria }}</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-y-1 gap-x-3 text-sm mt-1" style="color:#5a5a4f;">
+                        <span>Proveedor: <strong>{{ $producto->proveedor?->nombre ?? '—' }}</strong></span>
+                        <span>·</span>
+                        @if($producto->codigoBarras)
+                            <span class="flex items-center gap-1 font-mono text-xs bg-gray-100 px-2.5 py-0.5 rounded-md text-gray-800">
+                                <svg class="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h2M4 10h1M4 14h2M4 18h1M9 6h1M9 10h2M9 14h1M9 18h2M14 6h2M14 10h1M14 14h2M14 18h1M19 6h1M19 10h2M19 14h1M19 18h2"/></svg>
+                                {{ $producto->codigoBarras }}
+                            </span>
+                        @else
+                            <span class="text-xs italic text-gray-400">Sin código de barras</span>
+                        @endif
+                    </div>
+                    <div class="mt-2">
+                        <button type="button" onclick="abrirModalImagenProducto()"
+                                class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-900 hover:underline cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                            {{ $producto->imagen ? 'Modificar imagen del producto' : 'Añadir imagen del producto' }}
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -115,7 +143,7 @@
                 <span class="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-bold" style="background:#39a900;">+</span>
                 Registrar entrada (Nuevo lote)
             </h2>
-            <form method="POST" action="{{ route('operativo.inventario.entrada', $producto) }}">
+            <form method="POST" action="{{ route('operativo.inventario.entrada', $producto) }}" enctype="multipart/form-data">
                 @csrf
                 <div class="grid grid-cols-2 gap-3">
                     <div class="col-span-2 sm:col-span-1">
@@ -144,6 +172,12 @@
                         <input type="text" name="notas" placeholder="Ej: Factura #123, proveedor..."
                                class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
                                style="border-color:#e7e0cc; background:#fafafa;">
+                    </div>
+                    <div class="col-span-2">
+                        <label class="block text-xs font-semibold mb-1">Imagen del producto <span style="color:#9a9a8a;">(opcional, actualiza la imagen)</span></label>
+                        <input type="file" name="imagen" accept="image/png,image/jpeg,image/jpg,image/webp"
+                               class="w-full text-xs file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 border rounded-xl py-1.5 px-2 bg-gray-50 border-gray-200">
+                        <p class="text-[11px] mt-1 text-gray-400">JPG, PNG o WEBP (máx. 2MB).</p>
                     </div>
                 </div>
                 <button type="submit" class="mt-4 w-full py-2.5 rounded-xl text-sm font-bold text-white shadow-xs"
@@ -473,10 +507,95 @@
     </div>
 </div>
 
+{{-- MODAL GESTIONAR IMAGEN DEL PRODUCTO --}}
+<div id="modalImagenProducto" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background:rgba(0,0,0,0.5);">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl relative" onclick="event.stopPropagation()">
+        <div class="flex items-center justify-between pb-4 border-b border-gray-100">
+            <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                </span>
+                <h3 class="font-extrabold text-base text-gray-900">Imagen de {{ $producto->nombre }}</h3>
+            </div>
+            <button type="button" onclick="cerrarModalImagenProducto()" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+        </div>
+
+        <div class="my-5 flex flex-col items-center">
+            <div class="w-44 h-44 rounded-2xl border-2 border-dashed border-gray-200 overflow-hidden flex items-center justify-center bg-gray-50 relative mb-4">
+                @if($producto->imagen)
+                    <img id="previewImagenProducto" src="{{ Storage::url($producto->imagen) }}" alt="{{ $producto->nombre }}" class="w-full h-full object-cover">
+                @else
+                    <img id="previewImagenProducto" src="" alt="Vista previa" class="w-full h-full object-cover hidden">
+                    <div id="placeholderImagenProducto" class="flex flex-col items-center text-gray-400">
+                        <svg class="w-12 h-12 opacity-30" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                        <span class="text-xs mt-1 font-medium">Sin imagen actual</span>
+                    </div>
+                @endif
+            </div>
+
+            <form method="POST" action="{{ route('operativo.inventario.imagen.update', $producto) }}" enctype="multipart/form-data" class="w-full space-y-4">
+                @csrf
+                <div>
+                    <label class="block text-xs font-semibold mb-1 text-gray-700">Subir nueva imagen</label>
+                    <input type="file" name="imagen" id="inputModalImagen" accept="image/png,image/jpeg,image/jpg,image/webp" required
+                           onchange="previsualizarModalImagen(this)"
+                           class="w-full text-xs file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 border rounded-xl py-1.5 px-2 bg-gray-50 border-gray-200">
+                    <p class="text-[11px] mt-1 text-gray-400">Formatos permitidos: JPG, PNG, WEBP (máx. 2MB).</p>
+                </div>
+
+                <div class="flex items-center gap-2 pt-2">
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl text-sm font-bold text-white shadow-xs" style="background:#39a900;">
+                        Guardar imagen
+                    </button>
+                    <button type="button" onclick="cerrarModalImagenProducto()" class="px-4 py-2.5 rounded-xl text-sm font-bold text-gray-600 bg-gray-100 hover:bg-gray-200">
+                        Cancelar
+                    </button>
+                </div>
+            </form>
+
+            @if($producto->imagen)
+                <form method="POST" action="{{ route('operativo.inventario.imagen.delete', $producto) }}" class="w-full mt-3 pt-3 border-t border-gray-100" onsubmit="return confirm('¿Seguro que deseas eliminar la foto de este producto?');">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="w-full py-2 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 border border-red-200 transition">
+                        Eliminar foto actual
+                    </button>
+                </form>
+            @endif
+        </div>
+    </div>
+</div>
+
 {{-- MODAL DE CÓDIGO DE BARRAS --}}
 @include('inventario.partials.barcode-modal')
 
 <script>
+function abrirModalImagenProducto() {
+    const m = document.getElementById('modalImagenProducto');
+    m.classList.remove('hidden');
+    m.classList.add('flex');
+}
+function cerrarModalImagenProducto() {
+    const m = document.getElementById('modalImagenProducto');
+    m.classList.add('hidden');
+    m.classList.remove('flex');
+}
+function previsualizarModalImagen(input) {
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const preview = document.getElementById('previewImagenProducto');
+            const placeholder = document.getElementById('placeholderImagenProducto');
+            preview.src = e.target.result;
+            preview.classList.remove('hidden');
+            if (placeholder) placeholder.classList.add('hidden');
+        };
+        reader.readAsDataURL(input.files[0]);
+    }
+}
+document.getElementById('modalImagenProducto').addEventListener('click', function(e) {
+    if (e.target === this) { cerrarModalImagenProducto(); }
+});
 function abrirEditarMov(id, cantidad, motivo) {
     document.getElementById('formEditarMov').action = '/operativo/inventario/movimiento/' + id;
     document.getElementById('editMovCantidad').value = cantidad;

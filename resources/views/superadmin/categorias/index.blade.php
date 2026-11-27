@@ -374,12 +374,44 @@
             @endif
 
             <div class="grid grid-cols-4 gap-3">
-                <div class="col-span-1">
+                <div class="col-span-1 relative" id="contenedorSelectorIcono">
                     <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Icono</label>
-                    <input type="text" name="icono" id="inputIcono" maxlength="4" placeholder="📦"
-                           class="w-full px-3 py-2.5 rounded-xl border text-center text-xl outline-none"
-                           style="border-color:#e7e0cc; background:#fafafa;"
-                           oninput="document.getElementById('previewIcono').textContent = this.value || '📦'">
+                    <button type="button" id="btnSelectorIcono" onclick="toggleSelectorIconos()"
+                            class="w-full h-[42px] px-2 rounded-xl border flex items-center justify-center gap-1.5 transition hover:border-purple-400 focus:outline-none focus:ring-2 focus:ring-purple-200 cursor-pointer bg-white"
+                            style="border-color:#e7e0cc;" title="Clic para elegir icono">
+                        <span id="btnIconoActual" class="text-2xl leading-none select-none">📦</span>
+                        <svg class="w-3.5 h-3.5 text-gray-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/>
+                        </svg>
+                    </button>
+                    <input type="hidden" name="icono" id="inputIcono" value="📦">
+
+                    {{-- Popover flotante de selección de iconos (sin escritura manual) --}}
+                    <div id="popoverIconos" class="hidden absolute top-full left-0 mt-1.5 w-64 p-3 bg-white rounded-2xl shadow-2xl border z-50 animate-in fade-in zoom-in-95"
+                         style="border-color:#e7e0cc;">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-2 flex items-center justify-between">
+                            <span>Elige un ícono</span>
+                            <button type="button" class="text-[10px] text-purple-600 font-semibold cursor-pointer hover:underline" onclick="cerrarSelectorIconos()">&times; Cerrar</button>
+                        </div>
+                        <div class="grid grid-cols-6 gap-1 max-h-48 overflow-y-auto p-0.5">
+                            @foreach([
+                                '📦','🍎','🍐','🍊','🍋','🍌',
+                                '🍉','🍇','🍓','🫐','🍈','🍒',
+                                '🍑','🥭','🍍','🥥','🥑','🍅',
+                                '🍆','🥦','🥬','🥒','🌶️','🌽',
+                                '🥕','🥔','🍠','🧄','🧅','🌾',
+                                '🍞','🧀','🥚','🥛','☕','🍫',
+                                '🥩','🍗','🐟','🍯','🌱','🌻',
+                                '🌿','🧴','🥫','🧃','🧺','🏷️',
+                                '🐖','🐄','🐔','🚜','🛠️','🫘'
+                            ] as $emo)
+                                <button type="button" onclick="seleccionarIcono('{{ $emo }}')"
+                                        class="w-8 h-8 rounded-lg hover:bg-purple-100 hover:scale-110 transition flex items-center justify-center text-lg cursor-pointer">
+                                    {{ $emo }}
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
                 </div>
                 <div class="col-span-3">
                     <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Nombre <span style="color:#ef4444;">*</span></label>
@@ -486,12 +518,37 @@ function previewImage(input) {
     }
 }
 
+function toggleSelectorIconos() {
+    const popover = document.getElementById('popoverIconos');
+    if (popover) popover.classList.toggle('hidden');
+}
+
+function cerrarSelectorIconos() {
+    const popover = document.getElementById('popoverIconos');
+    if (popover) popover.classList.add('hidden');
+}
+
+function seleccionarIcono(icono) {
+    document.getElementById('inputIcono').value = icono;
+    document.getElementById('btnIconoActual').textContent = icono;
+    document.getElementById('previewIcono').textContent = icono;
+    cerrarSelectorIconos();
+}
+
+document.addEventListener('click', function(e) {
+    const contenedor = document.getElementById('contenedorSelectorIcono');
+    if (contenedor && !contenedor.contains(e.target)) {
+        cerrarSelectorIconos();
+    }
+});
+
 function abrirModal(id) {
     document.getElementById(id).classList.remove('hidden');
     document.getElementById(id).classList.add('flex');
     document.body.style.overflow = 'hidden';
 }
 function cerrarModal(id) {
+    cerrarSelectorIconos();
     document.getElementById(id).classList.add('hidden');
     document.getElementById(id).classList.remove('flex');
     document.body.style.overflow = '';
@@ -507,11 +564,13 @@ function abrirModalCrear() {
     document.getElementById('btnGuardar').textContent = 'Crear categoría';
     document.getElementById('formCategoria').action = '{{ route("superadmin.categorias.store") }}';
     document.getElementById('formMethod').value = 'POST';
-    document.getElementById('inputIcono').value = '';
+    document.getElementById('inputIcono').value = '📦';
+    document.getElementById('btnIconoActual').textContent = '📦';
+    document.getElementById('previewIcono').textContent = '📦';
+    cerrarSelectorIconos();
     document.getElementById('inputNombre').value = '';
     document.getElementById('inputDescripcion').value = '';
     document.getElementById('inputActivo').checked = true;
-    document.getElementById('previewIcono').textContent = '📦';
 
     // Reset imagen
     const inputImg = document.getElementById('inputImagen');
@@ -532,11 +591,14 @@ function abrirModalEditar(cat) {
     document.getElementById('btnGuardar').textContent = 'Guardar cambios';
     document.getElementById('formCategoria').action = '/superadmin/categorias/' + cat.id;
     document.getElementById('formMethod').value = 'PUT';
-    document.getElementById('inputIcono').value = cat.icono || '';
+    const ico = cat.icono || '📦';
+    document.getElementById('inputIcono').value = ico;
+    document.getElementById('btnIconoActual').textContent = ico;
+    document.getElementById('previewIcono').textContent = ico;
+    cerrarSelectorIconos();
     document.getElementById('inputNombre').value = cat.nombre;
     document.getElementById('inputDescripcion').value = cat.descripcion || '';
     document.getElementById('inputActivo').checked = !!cat.activo;
-    document.getElementById('previewIcono').textContent = cat.icono || '📦';
 
     // Imagen
     const inputImg = document.getElementById('inputImagen');

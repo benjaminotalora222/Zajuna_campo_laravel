@@ -112,15 +112,26 @@
                             @endphp
                             <tr class="hover:bg-gray-50 transition">
                                 <td class="px-5 py-3.5">
-                                    <div class="font-semibold text-gray-900">{{ $p->nombre }}</div>
-                                    @if($p->codigoBarras)
-                                        <div class="text-xs font-mono flex items-center gap-1 text-gray-500">
-                                            <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h2M4 10h1M4 14h2M4 18h1M9 6h1M9 10h2M9 14h1M9 18h2M14 6h2M14 10h1M14 14h2M14 18h1M19 6h1M19 10h2M19 14h1M19 18h2"/></svg>
-                                            {{ $p->codigoBarras }}
+                                    <div class="flex items-center gap-3">
+                                        @if($p->imagen)
+                                            <img src="{{ Storage::url($p->imagen) }}" alt="{{ $p->nombre }}" class="w-10 h-10 rounded-xl object-cover border border-gray-200 shrink-0">
+                                        @else
+                                            <div class="w-10 h-10 rounded-xl bg-gray-100 border border-gray-200 flex items-center justify-center shrink-0 text-gray-400">
+                                                <svg class="w-5 h-5 opacity-40" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                                            </div>
+                                        @endif
+                                        <div>
+                                            <div class="font-semibold text-gray-900">{{ $p->nombre }}</div>
+                                            @if($p->codigoBarras)
+                                                <div class="text-xs font-mono flex items-center gap-1 text-gray-500">
+                                                    <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h2M4 10h1M4 14h2M4 18h1M9 6h1M9 10h2M9 14h1M9 18h2M14 6h2M14 10h1M14 14h2M14 18h1M19 6h1M19 10h2M19 14h1M19 18h2"/></svg>
+                                                    {{ $p->codigoBarras }}
+                                                </div>
+                                            @else
+                                                <div class="text-[11px] text-gray-400 italic">Sin código asignado</div>
+                                            @endif
                                         </div>
-                                    @else
-                                        <div class="text-[11px] text-gray-400 italic">Sin código asignado</div>
-                                    @endif
+                                    </div>
                                 </td>
                                 <td class="px-5 py-3.5 text-sm" style="color:#5a5a4f;">
                                     {{ $p->proveedor?->nombre ?? '—' }}

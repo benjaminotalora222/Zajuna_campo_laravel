@@ -151,25 +151,6 @@
                       style="background:{{ $stockColor }};">
                     {{ $stockLabel }}
                 </span>
-
-                {{-- Botones acción --}}
-                <div class="absolute top-2 right-2 flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button onclick='abrirModalEditar(@json($p))'
-                            class="w-7 h-7 rounded-lg flex items-center justify-center shadow-md"
-                            style="background:white; color:#39a900;" title="Editar">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5Z"/>
-                        </svg>
-                    </button>
-                    <button onclick="abrirModalEliminar({{ $p->id }}, '{{ addslashes($p->nombre) }}')"
-                            class="w-7 h-7 rounded-lg flex items-center justify-center shadow-md"
-                            style="background:white; color:#ef4444;" title="Eliminar">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                            <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
-                        </svg>
-                    </button>
-                </div>
             </div>
 
             {{-- Info --}}
@@ -670,13 +651,15 @@
                     Ícono / Emoji
                 </label>
                 <div class="flex items-center gap-2">
-                    <input type="text" id="quickCatIcono" value="📦" maxlength="10"
-                           class="w-14 px-2 py-2 rounded-xl border text-center text-xl outline-none"
-                           style="border-color:#e7e0cc; background:#fafafa;">
+                    <div class="w-12 h-10 rounded-xl border flex items-center justify-center text-2xl bg-white shadow-2xs select-none shrink-0"
+                         style="border-color:#e7e0cc;">
+                        <span id="quickCatIconoVisual">📦</span>
+                    </div>
+                    <input type="hidden" id="quickCatIcono" value="📦">
                     <div class="flex items-center gap-1.5 flex-wrap flex-1">
-                        @foreach(['📦','🍎','🥦','🥛','🥩','🌾','🧴','☕'] as $emo)
-                            <button type="button" onclick="document.getElementById('quickCatIcono').value = '{{ $emo }}'"
-                                    class="w-8 h-8 rounded-lg border text-sm hover:bg-gray-100 transition flex items-center justify-center bg-white"
+                        @foreach(['📦','🍎','🍐','🥦','🥛','🧀','🥩','🌾','☕','🧴','🍯','🥚','🌱','🧺'] as $emo)
+                            <button type="button" onclick="document.getElementById('quickCatIcono').value = '{{ $emo }}'; document.getElementById('quickCatIconoVisual').textContent = '{{ $emo }}';"
+                                    class="w-8 h-8 rounded-lg border text-base hover:bg-purple-100 hover:scale-110 transition flex items-center justify-center bg-white cursor-pointer shadow-2xs"
                                     style="border-color:#e7e0cc;">
                                 {{ $emo }}
                             </button>
@@ -747,6 +730,8 @@ window.abrirModalRapidoCategoria = function() {
         quickNombre.value = '';
     }
     quickIcono.value = '📦';
+    const quickVisual = document.getElementById('quickCatIconoVisual');
+    if (quickVisual) quickVisual.textContent = '📦';
     quickDesc.value = '';
 
     modal.classList.remove('hidden');

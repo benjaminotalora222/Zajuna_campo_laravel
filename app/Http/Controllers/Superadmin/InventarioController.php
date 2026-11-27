@@ -10,6 +10,7 @@ use App\Models\Producto;
 use App\Models\Proveedor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 
 class InventarioController extends Controller
 {
@@ -229,6 +230,9 @@ class InventarioController extends Controller
             'fecha_vencimiento.after'          => 'La fecha de vencimiento debe ser posterior al día de hoy (no se permiten lotes vencidos).',
             'fecha_vencimiento.after_or_equal' => 'La fecha de vencimiento no puede ser anterior a la fecha de entrada.',
             'notas.max'                        => 'Las notas no pueden superar los 500 caracteres.',
+            'imagen.image'                     => 'El archivo debe ser una imagen válida (JPG, PNG, WEBP).',
+            'imagen.mimes'                     => 'La imagen debe ser de formato JPG, PNG o WEBP.',
+            'imagen.max'                       => 'La imagen no debe superar los 2MB de tamaño.',
         ];
 
         $data = $request->validate([
@@ -236,7 +240,16 @@ class InventarioController extends Controller
             'fecha_entrada'     => 'required|date|before_or_equal:today',
             'fecha_vencimiento' => 'nullable|date|after:today|after_or_equal:fecha_entrada',
             'notas'             => 'nullable|string|max:500',
+            'imagen'            => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
         ], $messages);
+
+        if ($request->hasFile('imagen')) {
+            if ($producto->imagen) {
+                Storage::disk('public')->delete($producto->imagen);
+            }
+            $producto->imagen = $request->file('imagen')->store('productos', 'public');
+            $producto->save();
+        }
 
         $lote = Lote::create([
             'producto_id'        => $producto->id,
@@ -262,6 +275,50 @@ class InventarioController extends Controller
 
         return redirect()->route('superadmin.inventario.show', $producto)
             ->with('success', 'Entrada registrada correctamente.');
+    }
+
+    // ── Actualizar imagen del producto desde Inventario ────────
+    public function actualizarImagen(Request $request, Producto $producto)
+    {
+        Gate::authorize('view', $producto);
+
+        $request->validate([
+            'imagen' => 'required|image|mimes:jpeg,png,jpg,webp|max:2048',
+        ], [
+            'imagen.required' => 'Debes seleccionar una imagen.',
+            'imagen.image'    => 'El archivo debe ser una imagen válida (JPG, PNG, WEBP).',
+            'imagen.mimes'    => 'La imagen debe ser de formato JPG, PNG o WEBP.',
+            'imagen.max'      => 'La imagen no debe superar los 2MB de tamaño.',
+        ]);
+
+        if ($producto->imagen) {
+            Storage::disk('public')->delete($producto->imagen);
+        }
+
+        $producto->imagen = $request->file('imagen')->store('productos', 'public');
+        $producto->save();
+        $producto->touch();
+
+        LogAuditoria::registrar('Inventario', 'Actualización', "Se actualizó la imagen del producto {$producto->nombre} desde inventario.");
+
+        return back()->with('success', 'Imagen del producto actualizada correctamente.');
+    }
+
+    // ── Eliminar imagen del producto desde Inventario ──────────
+    public function eliminarImagen(Producto $producto)
+    {
+        Gate::authorize('view', $producto);
+
+        if ($producto->imagen) {
+            Storage::disk('public')->delete($producto->imagen);
+            $producto->imagen = null;
+            $producto->save();
+            $producto->touch();
+
+            LogAuditoria::registrar('Inventario', 'Actualización', "Se eliminó la imagen del producto {$producto->nombre} desde inventario.");
+        }
+
+        return back()->with('success', 'Imagen del producto eliminada correctamente.');
     }
 
     // ── Registrar SALIDA (Estándar o por Lote / Vencimiento) ───

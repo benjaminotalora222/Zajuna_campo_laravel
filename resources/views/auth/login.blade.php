@@ -386,12 +386,6 @@
     <a href="{{ url('/') }}">
       <img class="nav-logo" src="{{ asset('img/logo-zajuna-campo.png') }}" alt="Zajuna Campo">
     </a>
-    <div class="nav-right">
-      <span>¿No tienes cuenta?</span>
-      @if (Route::has('register'))
-        <a class="btn-register" href="{{ route('register') }}">Regístrate</a>
-      @endif
-    </div>
   </nav>
 </header>
 

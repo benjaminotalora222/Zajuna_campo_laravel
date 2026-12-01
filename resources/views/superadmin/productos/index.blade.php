@@ -403,6 +403,18 @@
                     <p class="text-[11px] mt-1" style="color:#9a9a8a;">Solo números enteros (unidades de alerta, máx. 9.999.999).</p>
                 </div>
 
+                <div id="cantidadInicialField" class="col-span-2 sm:col-span-1">
+                    <label id="cantidadInicialLabel" class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Cantidad inicial</label>
+                    <input type="number" name="cantidad_inicial" id="inputCantidadInicial" value="0" min="0" max="9999999" step="1" required disabled
+                           onkeydown="if(['e','E','+','-','.'].includes(event.key)) event.preventDefault();"
+                           oninput="this.value = this.value.replace(/\D/g, ''); if(parseInt(this.value) > 9999999) this.value = '9999999';"
+                           class="w-full px-4 py-3 rounded-xl border text-sm outline-none"
+                           style="border-color:#e7e0cc; background:#fafafa;"
+                           onfocus="this.style.borderColor='#39a900';this.style.boxShadow='0 0 0 3px rgba(57,169,0,0.1)'"
+                           onblur="this.style.borderColor='#e7e0cc';this.style.boxShadow='none'">
+                    <p id="cantidadInicialAyuda" class="text-[11px] mt-1" style="color:#9a9a8a;">Usa 0 si aún no ingresan productos; una cantidad mayor registra la entrada inicial.</p>
+                </div>
+
                 {{-- Categoría con Autocomplete --}}
                 <div class="col-span-2 sm:col-span-1 relative">
                     <div class="flex items-center justify-between mb-1.5">
@@ -445,15 +457,16 @@
                     {{-- Sugerencias rápidas en chips --}}
                     <div class="flex items-center gap-1.5 flex-wrap mt-2" id="sugerenciasCategoriasChips">
                         <span class="text-[11px] text-gray-400 font-semibold">Sugerencias:</span>
-                        @foreach($categorias->take(4) as $sugCat)
-                            <button type="button" onclick="seleccionarCategoria('{{ $sugCat }}')"
+                        @foreach($categoriasModulo->take(4) as $sugCat)
+                            <button type="button" onclick="seleccionarCategoria({{ $sugCat->id }})"
                                     class="text-[11px] font-bold px-2 py-0.5 rounded-lg border bg-white hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700 transition"
                                     style="border-color:#e7e0cc; color:#5a5a4f;">
-                                {{ $sugCat }}
+                                {{ $sugCat->nombre }}
                             </button>
                         @endforeach
                     </div>
-                    <p class="text-[11px] mt-1" style="color:#9a9a8a;">Solo letras (sin números). Escribe para autocompletar.</p>
+                    <input type="hidden" name="categoria_id" id="inputCategoriaId" value="{{ old('categoria_id') }}">
+                    <p class="text-[11px] mt-1" style="color:#9a9a8a;">Selecciona una categoría registrada o créala con “Nueva categoría”.</p>
                 </div>
 
                 {{-- Proveedor con Autocomplete --}}
@@ -829,20 +842,24 @@ window.guardarCategoriaRapida = function() {
         return data;
     })
     .then(data => {
-        const catNombre = (data.categoria && data.categoria.nombre) ? data.categoria.nombre : nombre;
+        const categoriaCreada = data.categoria;
+        const catNombre = categoriaCreada?.nombre || nombre;
 
-        // Añadir a las disponibles
+        // Añadir la categoría registrada y seleccionar su ID en el formulario.
         if (!categoriasDisponibles.includes(catNombre)) {
             categoriasDisponibles.unshift(catNombre);
         }
+        if (categoriaCreada && !categoriasModulo.some(c => c.id === categoriaCreada.id)) {
+            categoriasModulo.unshift(categoriaCreada);
+        }
 
-        // Establecer en el input del producto
         const inputCat = document.getElementById('inputCategoria');
         if (inputCat) {
             inputCat.value = catNombre;
             inputCat.setCustomValidity('');
             inputCat.classList.remove('border-red-500');
         }
+        document.getElementById('inputCategoriaId').value = categoriaCreada?.id || '';
 
         // Añadir chip visual si existe contenedor
         const chipsContainer = document.getElementById('sugerenciasCategoriasChips');
@@ -851,7 +868,7 @@ window.guardarCategoriaRapida = function() {
             chipBtn.type = 'button';
             chipBtn.className = 'text-[11px] font-bold px-2 py-0.5 rounded-lg border bg-purple-50 text-purple-700 border-purple-200 transition hover:bg-purple-100';
             chipBtn.textContent = catNombre;
-            chipBtn.onclick = () => window.seleccionarCategoria(catNombre);
+            chipBtn.onclick = () => window.seleccionarCategoria(categoriaCreada?.id);
             if (chipsContainer.children.length > 1) {
                 chipsContainer.insertBefore(chipBtn, chipsContainer.children[1]);
             } else {
@@ -937,6 +954,7 @@ document.getElementById('formProducto').addEventListener('submit', function (e) 
 
     const nombre = document.getElementById('inputNombre').value.trim();
     const categoria = document.getElementById('inputCategoria').value.trim();
+    const categoriaId = document.getElementById('inputCategoriaId').value;
     const precio = parseFloat(document.getElementById('inputPrecio').value);
     const codigoBarras = document.getElementById('inputCodigoBarras').value.trim();
     const stockMin = document.getElementById('inputStockMinimo').value.trim();
@@ -981,9 +999,9 @@ document.getElementById('formProducto').addEventListener('submit', function (e) 
     }
 
     // Validación Categoría: solo letras y sin números
-    if (!categoria) {
+    if (!categoria || !categoriaId) {
         e.preventDefault();
-        mostrarErrorModal('La categoría es obligatoria.');
+        mostrarErrorModal('Selecciona una categoría registrada o créala con el botón Nueva categoría.');
         document.getElementById('inputCategoria').focus();
         return false;
     }
@@ -1076,6 +1094,7 @@ function resetForm() {
     document.getElementById('imagenPreviewWrap').classList.add('hidden');
     document.getElementById('imagenLabel').textContent = 'Selecciona una imagen (JPG, PNG, WEBP — máx. 2MB)';
     document.getElementById('inputCategoria').value = '';
+    document.getElementById('inputCategoriaId').value = '';
     document.getElementById('inputProveedorId').value = '';
     document.getElementById('inputProveedorNombre').value = '';
     const menuCat = document.getElementById('categoriaAutocompleteList');
@@ -1111,6 +1130,12 @@ function abrirModalCrear() {
     document.getElementById('inputPrecio').value = '';
     document.getElementById('inputUnidad').value = 'kg';
     document.getElementById('inputStockMinimo').value = '';
+    document.getElementById('inputCantidadInicial').value = '0';
+    document.getElementById('inputCantidadInicial').name = 'cantidad_inicial';
+    document.getElementById('inputCantidadInicial').disabled = false;
+    document.getElementById('cantidadInicialLabel').textContent = 'Cantidad inicial';
+    document.getElementById('cantidadInicialAyuda').textContent = 'Usa 0 si aún no ingresan productos; una cantidad mayor registra la entrada inicial.';
+    document.getElementById('cantidadInicialField').classList.remove('hidden');
     document.getElementById('inputCodigoBarras').value = '';
     document.getElementById('inputDiasPerecedero').value = '';
     document.getElementById('inputIva').value = '0';
@@ -1124,6 +1149,12 @@ function abrirModalCrear() {
 function abrirModalEditar(p) {
     limpiarErrorModal();
     document.getElementById('modalFormTitle').textContent = 'Editar Producto';
+    document.getElementById('inputCantidadInicial').name = 'cantidad_ingresar';
+    document.getElementById('inputCantidadInicial').value = '0';
+    document.getElementById('inputCantidadInicial').disabled = false;
+    document.getElementById('cantidadInicialLabel').textContent = 'Cantidad a ingresar';
+    document.getElementById('cantidadInicialAyuda').textContent = '0 conserva el stock actual; una cantidad mayor se suma como una nueva entrada.';
+    document.getElementById('cantidadInicialField').classList.remove('hidden');
 
     const bannerEdit = document.getElementById('bannerModoEdicion');
     if (bannerEdit) {
@@ -1158,6 +1189,8 @@ function abrirModalEditar(p) {
     document.getElementById('inputIva').value            = [0, 5, 19].includes(ivaVal) ? String(ivaVal) : '0';
     document.getElementById('inputActivo').checked       = p.activo == 1 || p.activo === true;
     document.getElementById('inputCategoria').value      = p.categoria || '';
+    const categoriaProducto = categoriasModulo.find(c => c.id == p.categoria_id) || categoriasModulo.find(c => c.nombre === p.categoria);
+    document.getElementById('inputCategoriaId').value = categoriaProducto?.id || '';
     document.getElementById('inputProveedorId').value    = p.proveedor_id || '';
     const prv = proveedoresDisponibles.find(x => x.id == p.proveedor_id);
     document.getElementById('inputProveedorNombre').value = prv ? prv.nombre : '';
@@ -1189,10 +1222,12 @@ function abrirModalEliminar(id, nombre) {
         document.getElementById('inputPrecio').value = @json(old('precio', ''));
         document.getElementById('inputUnidad').value = @json(old('unidad', 'kg'));
         document.getElementById('inputStockMinimo').value = @json(old('stockMinimo', ''));
+        document.getElementById('inputCantidadInicial').value = @json(old('cantidad_inicial', '0'));
         document.getElementById('inputCodigoBarras').value = @json(old('codigoBarras', ''));
         document.getElementById('inputDiasPerecedero').value = @json(old('diasPerecederoMax', ''));
         document.getElementById('inputIva').value = @json(old('iva', '0'));
         document.getElementById('inputCategoria').value = @json(old('categoria', ''));
+        document.getElementById('inputCategoriaId').value = @json(old('categoria_id', ''));
         const oldPrvId = @json(old('proveedor_id', ''));
         document.getElementById('inputProveedorId').value = oldPrvId;
         const prvError = proveedoresDisponibles.find(x => x.id == oldPrvId);
@@ -1201,7 +1236,8 @@ function abrirModalEliminar(id, nombre) {
 @endif
 
 // ── Autocomplete interactivo de categorías ──
-let categoriasDisponibles = @json($categorias);
+const categoriasModulo = @json($categoriasModulo->values());
+let categoriasDisponibles = categoriasModulo.map(c => c.nombre);
 
 function initCategoriaAutocomplete() {
     const inputCat = document.getElementById('inputCategoria');
@@ -1223,15 +1259,15 @@ function initCategoriaAutocomplete() {
     function renderSugerencias(filtro = '') {
         const query = filtro.trim().toLowerCase();
         const matches = query === ''
-            ? categoriasDisponibles.slice(0, 8)
-            : categoriasDisponibles.filter(c => c.toLowerCase().includes(query)).slice(0, 10);
+            ? categoriasModulo.slice(0, 8)
+            : categoriasModulo.filter(c => c.nombre.toLowerCase().includes(query)).slice(0, 10);
 
         highlightedIndex = -1;
 
         if (matches.length === 0) {
             menuCat.innerHTML = `
                 <div class="px-4 py-2.5 text-xs text-gray-500 italic bg-gray-50">
-                    No hay sugerencias exactas. Puedes escribir y registrar una nueva categoría.
+                    No hay categorías registradas con ese nombre. Usa “Nueva categoría” para crearla.
                 </div>`;
             menuCat.classList.remove('hidden');
             return;
@@ -1239,13 +1275,13 @@ function initCategoriaAutocomplete() {
 
         menuCat.innerHTML = matches.map((cat, idx) => `
             <div class="categoria-suggestion-item px-4 py-2.5 text-sm cursor-pointer transition flex items-center justify-between hover:bg-emerald-50 hover:text-emerald-800 ${idx === 0 ? 'bg-gray-50/70' : ''}"
-                 data-val="${escapeHtml(cat)}"
-                 onmousedown="seleccionarCategoria('${escapeHtml(cat)}')">
+                 data-val="${cat.id}"
+                 onmousedown="seleccionarCategoria(${cat.id})">
                 <div class="flex items-center gap-2">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                    <span class="font-semibold text-gray-800">${escapeHtml(cat)}</span>
+                    <span class="font-semibold text-gray-800">${escapeHtml(cat.nombre)}</span>
                 </div>
-                <span class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Sugerencia</span>
+                <span class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Registrada</span>
             </div>
         `).join('');
 
@@ -1277,8 +1313,8 @@ function initCategoriaAutocomplete() {
         } else if (e.key === 'Enter') {
             if (highlightedIndex >= 0 && items[highlightedIndex]) {
                 e.preventDefault();
-                const val = items[highlightedIndex].getAttribute('data-val');
-                seleccionarCategoria(val);
+                const id = items[highlightedIndex].getAttribute('data-val');
+                seleccionarCategoria(Number(id));
             }
         } else if (e.key === 'Escape') {
             menuCat.classList.add('hidden');
@@ -1303,12 +1339,21 @@ function initCategoriaAutocomplete() {
     });
 
     window.seleccionarCategoria = function(cat) {
-        inputCat.value = cat;
+        const categoria = typeof cat === 'number'
+            ? categoriasModulo.find(c => c.id === cat)
+            : categoriasModulo.find(c => c.nombre === cat);
+        if (!categoria) return;
+        inputCat.value = categoria.nombre;
+        document.getElementById('inputCategoriaId').value = categoria.id;
         menuCat.classList.add('hidden');
         inputCat.setCustomValidity('');
         inputCat.classList.remove('border-red-500');
         inputCat.focus();
     };
+
+    inputCat.addEventListener('input', function() {
+        document.getElementById('inputCategoriaId').value = '';
+    });
 }
 
 // ── Autocomplete interactivo de proveedores ──

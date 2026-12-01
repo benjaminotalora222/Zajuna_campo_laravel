@@ -20,7 +20,7 @@ class CategoriaController extends Controller
     {
         $this->soloSuperadmin();
 
-        $query = Producto::where('categoria', $categoria->nombre);
+        $query = Producto::where('categoria_id', $categoria->id);
 
         if ($search = $request->input('search')) {
             $query->where(function ($q) use ($search) {
@@ -40,10 +40,10 @@ class CategoriaController extends Controller
         $productos = $query->paginate(10)->withQueryString();
 
         $stats = [
-            'total'   => Producto::where('categoria', $categoria->nombre)->count(),
-            'activos' => Producto::where('categoria', $categoria->nombre)->where('activo', true)->count(),
-            'bajo'    => Producto::where('categoria', $categoria->nombre)->whereRaw('stockActual <= stockMinimo')->whereNotNull('stockMinimo')->where('stockActual', '>', 0)->count(),
-            'agotado' => Producto::where('categoria', $categoria->nombre)->where('stockActual', '<=', 0)->count(),
+            'total'   => Producto::where('categoria_id', $categoria->id)->count(),
+            'activos' => Producto::where('categoria_id', $categoria->id)->where('activo', true)->count(),
+            'bajo'    => Producto::where('categoria_id', $categoria->id)->whereRaw('stockActual <= stockMinimo')->whereNotNull('stockMinimo')->where('stockActual', '>', 0)->count(),
+            'agotado' => Producto::where('categoria_id', $categoria->id)->where('stockActual', '<=', 0)->count(),
         ];
 
         return view('superadmin.categorias.show', compact('categoria', 'productos', 'stats'));
@@ -69,10 +69,10 @@ class CategoriaController extends Controller
         $total      = Categoria::count();
 
         // Contar productos por categoría en una sola query
-        $productosCount = Producto::selectRaw('categoria, COUNT(*) as total')
-            ->whereNotNull('categoria')
-            ->groupBy('categoria')
-            ->pluck('total', 'categoria');
+        $productosCount = Producto::selectRaw('categoria_id, COUNT(*) as total')
+            ->whereNotNull('categoria_id')
+            ->groupBy('categoria_id')
+            ->pluck('total', 'categoria_id');
 
         return view('superadmin.categorias.index', compact('categorias', 'total', 'productosCount'));
     }
@@ -101,13 +101,17 @@ class CategoriaController extends Controller
         ], $messages);
 
         $data['activo'] = $request->boolean('activo', true);
-        $data['icono']  = $data['icono'] ?: '📦';
+        $data['icono']  = $data['icono'] ?? '📦';
 
         if ($request->hasFile('imagen')) {
             $data['imagen'] = $request->file('imagen')->store('categorias', 'public');
         }
 
         $categoria = Categoria::create($data);
+
+        Producto::whereNull('categoria_id')
+            ->whereRaw('LOWER(TRIM(categoria)) = ?', [mb_strtolower(trim($categoria->nombre))])
+            ->update(['categoria_id' => $categoria->id]);
 
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json([
@@ -144,9 +148,8 @@ class CategoriaController extends Controller
             'activo'      => 'boolean',
         ], $messages);
 
-        $nombreAnterior = $categoria->nombre;
         $data['activo'] = $request->boolean('activo');
-        $data['icono']  = $data['icono'] ?: '📦';
+        $data['icono']  = $data['icono'] ?? '📦';
 
         if ($request->boolean('eliminar_imagen')) {
             if ($categoria->imagen) {
@@ -162,10 +165,7 @@ class CategoriaController extends Controller
 
         $categoria->update($data);
 
-        // Si cambió el nombre, actualizar los productos que usaban la categoría anterior
-        if ($nombreAnterior !== $data['nombre']) {
-            Producto::where('categoria', $nombreAnterior)->update(['categoria' => $data['nombre']]);
-        }
+        Producto::where('categoria_id', $categoria->id)->update(['categoria' => $categoria->nombre]);
 
         return redirect()->route('superadmin.categorias.index')
                          ->with('success', 'Categoría actualizada correctamente.');

@@ -31,7 +31,8 @@ class ProveedorController extends Controller
                 $q->where('nombre',   'like', "%{$search}%")
                   ->orWhere('codigo', 'like', "%{$search}%")
                   ->orWhere('correo', 'like', "%{$search}%")
-                  ->orWhere('telefono','like', "%{$search}%");
+                  ->orWhere('telefono', 'like', "%{$search}%")
+                  ->orWhere('telefono_secundario', 'like', "%{$search}%");
             });
         }
 
@@ -64,7 +65,9 @@ class ProveedorController extends Controller
             'correo.email'          => 'Ingresa un correo electrónico válido.',
             'correo.unique'         => 'Este correo electrónico ya está registrado por otro proveedor.',
             'codigo.unique'         => 'Este código de proveedor ya está en uso.',
-            'telefono.regex'        => 'El teléfono solo debe contener números, espacios o guiones.',
+            'telefono.regex'        => 'El teléfono debe tener máximo 10 números y puede incluir espacios, guiones o paréntesis.',
+            'telefono_secundario.max' => 'El segundo teléfono no puede superar los 10 números.',
+            'telefono_secundario.regex' => 'El segundo teléfono solo debe contener números.',
             'password.required'     => 'La contraseña es obligatoria.',
             'password.min'          => 'La contraseña debe tener al menos 8 caracteres.',
             'password.confirmed'    => 'La confirmación de la contraseña no coincide.',
@@ -75,7 +78,8 @@ class ProveedorController extends Controller
             'codigo'                => 'nullable|string|max:50|unique:proveedor,codigo',
             'tipo'                  => 'nullable|string|max:50',
             'correo'                => 'required|email|max:255|unique:proveedor,correo',
-            'telefono'              => ['nullable', 'string', 'max:25', 'regex:/^[0-9+\s\-\(\)]+$/'],
+            'telefono'              => ['nullable', 'string', 'max:25', 'regex:/^(?=(?:\D*\d){1,10}\D*$)[0-9+\s\-()]+$/'],
+            'telefono_secundario'   => ['nullable', 'string', 'max:10', 'regex:/^[0-9]+$/'],
             'estado'                => 'boolean',
             'user_name'             => ['nullable', 'string', 'min:3', 'max:255', 'regex:/^\p{L}[\p{L}\s\-\.\'\(\)]*$/u'],
             'password'              => ['required', 'confirmed', Rules\Password::defaults()],
@@ -98,6 +102,7 @@ class ProveedorController extends Controller
                 'tipo'     => $tipo,
                 'correo'   => $correo,
                 'telefono' => $request->filled('telefono') ? trim($request->telefono) : null,
+                'telefono_secundario' => $request->filled('telefono_secundario') ? $request->input('telefono_secundario') : null,
                 'estado'   => $estado,
             ]);
 
@@ -152,7 +157,9 @@ class ProveedorController extends Controller
             'correo.email'          => 'Ingresa un correo electrónico válido.',
             'correo.unique'         => 'Este correo electrónico ya está registrado por otro proveedor.',
             'codigo.unique'         => 'Este código de proveedor ya está en uso.',
-            'telefono.regex'        => 'El teléfono solo debe contener números, espacios o guiones.',
+            'telefono.regex'        => 'El teléfono debe tener máximo 10 números y puede incluir espacios, guiones o paréntesis.',
+            'telefono_secundario.max' => 'El segundo teléfono no puede superar los 10 números.',
+            'telefono_secundario.regex' => 'El segundo teléfono solo debe contener números.',
             'password.min'          => 'La contraseña debe tener al menos 8 caracteres.',
             'password.confirmed'    => 'La confirmación de la contraseña no coincide.',
         ];
@@ -162,7 +169,8 @@ class ProveedorController extends Controller
             'codigo'                => ['nullable', 'string', 'max:50', Rule::unique('proveedor', 'codigo')->ignore($proveedor->id)],
             'tipo'                  => 'nullable|string|max:50',
             'correo'                => ['required', 'email', 'max:255', Rule::unique('proveedor', 'correo')->ignore($proveedor->id)],
-            'telefono'              => ['nullable', 'string', 'max:25', 'regex:/^[0-9+\s\-\(\)]+$/'],
+            'telefono'              => ['nullable', 'string', 'max:25', 'regex:/^(?=(?:\D*\d){1,10}\D*$)[0-9+\s\-()]+$/'],
+            'telefono_secundario'   => ['nullable', 'string', 'max:10', 'regex:/^[0-9]+$/'],
             'estado'                => 'boolean',
             'user_name'             => ['nullable', 'string', 'min:3', 'max:255', 'regex:/^\p{L}[\p{L}\s\-\.\'\(\)]*$/u'],
             'password'              => 'nullable|string|min:8|confirmed',
@@ -186,6 +194,7 @@ class ProveedorController extends Controller
                 'tipo'     => $data['tipo'],
                 'correo'   => trim($data['correo']),
                 'telefono' => $request->filled('telefono') ? trim($data['telefono']) : null,
+                'telefono_secundario' => $request->filled('telefono_secundario') ? $data['telefono_secundario'] : null,
                 'estado'   => $data['estado'],
             ]);
 

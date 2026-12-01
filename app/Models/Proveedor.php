@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class Proveedor extends Model
 {
     protected $table      = 'proveedor';
-    protected $fillable   = ['nombre', 'codigo', 'tipo', 'correo', 'telefono', 'estado'];
+    protected $fillable   = ['nombre', 'codigo', 'tipo', 'correo', 'telefono', 'telefono_secundario', 'estado'];
 
     protected function casts(): array
     {

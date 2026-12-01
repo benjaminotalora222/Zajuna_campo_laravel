@@ -15,9 +15,13 @@ class Categoria extends Model
         return ['activo' => 'boolean'];
     }
 
-    /** Cuenta productos que tienen esta categoría por nombre */
+    public function productos()
+    {
+        return $this->hasMany(Producto::class, 'categoria_id');
+    }
+
     public function totalProductos(): int
     {
-        return Producto::where('categoria', $this->nombre)->count();
+        return $this->productos()->count();
     }
 }

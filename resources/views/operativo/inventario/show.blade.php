@@ -117,12 +117,20 @@
             </div>
 
             <!-- Botones de acción del producto -->
-            <div class="flex flex-wrap items-center gap-3">
-                <button type="button" onclick="abrirModalCodigoBarras({{ $prodJson }})"
-                        class="px-4 py-2.5 rounded-xl border border-green-200 text-green-800 text-xs font-bold hover:bg-green-50 transition flex items-center gap-1.5 shadow-2xs">
+            <div class="flex flex-col items-center gap-4">
+                <div class="flex w-full flex-col items-center gap-2">
+                    <button type="button" onclick="abrirModalSalida()"
+                            class="w-full max-w-[240px] px-4 py-2.5 rounded-xl text-xs font-bold text-white hover:opacity-90 transition flex items-center justify-center gap-1.5 shadow-2xs"
+                            style="background:#ef4444;">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
+                        <span>Salida</span>
+                    </button>
+                    <button type="button" onclick="abrirModalCodigoBarras({{ $prodJson }})"
+                        class="w-full max-w-[240px] px-4 py-2.5 rounded-xl border border-green-200 text-green-800 text-xs font-bold hover:bg-green-50 transition flex items-center justify-center gap-1.5 shadow-2xs">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h10M7 11h10M7 15h10M3 4h18M3 20h18"/></svg>
                     <span>{{ $producto->codigoBarras ? 'Ver / Imprimir Etiqueta' : 'Generar Código de Barras' }}</span>
-                </button>
+                    </button>
+                </div>
 
                 <div class="text-right pl-3 border-l border-gray-100">
                     <p class="text-3xl font-extrabold" style="color:#39a900;">
@@ -135,66 +143,20 @@
         </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-
-        {{-- REGISTRAR ENTRADA --}}
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            <h2 class="text-base font-extrabold mb-4 flex items-center gap-2">
-                <span class="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-bold" style="background:#39a900;">+</span>
-                Registrar entrada (Nuevo lote)
-            </h2>
-            <form method="POST" action="{{ route('operativo.inventario.entrada', $producto) }}" enctype="multipart/form-data">
-                @csrf
-                <div class="grid grid-cols-2 gap-3">
-                    <div class="col-span-2 sm:col-span-1">
-                        <label class="block text-xs font-semibold mb-1">Cantidad *</label>
-                        <input type="number" name="cantidad" min="1" max="9999999" required
-                               onkeydown="if(['e','E','+','-','.'].includes(event.key)) event.preventDefault();"
-                               oninput="this.value = this.value.replace(/\D/g, '')"
-                               class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
-                               style="border-color:#e7e0cc; background:#fafafa;">
-                        <p class="text-[11px] mt-1 text-gray-400">Solo números enteros.</p>
-                    </div>
-                    <div class="col-span-2 sm:col-span-1">
-                        <label class="block text-xs font-semibold mb-1">Fecha entrada *</label>
-                        <input type="date" name="fecha_entrada" max="{{ date('Y-m-d') }}" value="{{ now()->toDateString() }}" required
-                               class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
-                               style="border-color:#e7e0cc; background:#fafafa;">
-                    </div>
-                    <div class="col-span-2">
-                        <label class="block text-xs font-semibold mb-1">Fecha vencimiento <span style="color:#9a9a8a;">(opcional)</span></label>
-                        <input type="date" name="fecha_vencimiento" min="{{ date('Y-m-d', strtotime('+1 day')) }}"
-                               class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
-                               style="border-color:#e7e0cc; background:#fafafa;">
-                    </div>
-                    <div class="col-span-2">
-                        <label class="block text-xs font-semibold mb-1">Notas</label>
-                        <input type="text" name="notas" placeholder="Ej: Factura #123, proveedor..."
-                               class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
-                               style="border-color:#e7e0cc; background:#fafafa;">
-                    </div>
-                    <div class="col-span-2">
-                        <label class="block text-xs font-semibold mb-1">Imagen del producto <span style="color:#9a9a8a;">(opcional, actualiza la imagen)</span></label>
-                        <input type="file" name="imagen" accept="image/png,image/jpeg,image/jpg,image/webp"
-                               class="w-full text-xs file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 border rounded-xl py-1.5 px-2 bg-gray-50 border-gray-200">
-                        <p class="text-[11px] mt-1 text-gray-400">JPG, PNG o WEBP (máx. 2MB).</p>
-                    </div>
-                </div>
-                <button type="submit" class="mt-4 w-full py-2.5 rounded-xl text-sm font-bold text-white shadow-xs"
-                        style="background:#39a900;">Registrar entrada</button>
-            </form>
-        </div>
-
-        {{-- REGISTRAR SALIDA --}}
-        <div id="seccionRegistrarSalida" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            <h2 class="text-base font-extrabold mb-4 flex items-center justify-between">
+    <div id="seccionRegistrarSalida" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-black/55 backdrop-blur-sm" onclick="cerrarModalSalida(event)" role="dialog" aria-modal="true" aria-labelledby="salidaModalTitle">
+        <div class="bg-white w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl shadow-2xl border border-gray-100" onclick="event.stopPropagation()">
+            <div class="sticky top-0 z-10 bg-white px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h2 id="salidaModalTitle" class="text-base font-extrabold flex items-center gap-2">
                 <span class="flex items-center gap-2">
                     <span class="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-bold" style="background:#ef4444;">−</span>
                     Registrar salida
                 </span>
-                <span class="text-xs font-normal" style="color:#9a9a8a;">(FEFO automático o por lote)</span>
-            </h2>
-            <form method="POST" action="{{ route('operativo.inventario.salida', $producto) }}">
+                </h2>
+                <button type="button" onclick="cerrarModalSalida()" class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-100" aria-label="Cerrar formulario de salida">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form method="POST" action="{{ route('operativo.inventario.salida', $producto) }}" class="p-6">
                 @csrf
                 <div class="grid gap-3">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -622,6 +584,27 @@ function manejarCambioMotivoShow(motivo) {
     }
 }
 
+function abrirModalSalida() {
+    const modal = document.getElementById('seccionRegistrarSalida');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    document.body.style.overflow = 'hidden';
+    document.getElementById('showSalidaCantidad').focus();
+}
+
+function cerrarModalSalida(event = null) {
+    if (event && event.target.id !== 'seccionRegistrarSalida') return;
+    const modal = document.getElementById('seccionRegistrarSalida');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    document.body.style.overflow = '';
+}
+
+document.addEventListener('keydown', function(event) {
+    const modal = document.getElementById('seccionRegistrarSalida');
+    if (event.key === 'Escape' && !modal.classList.contains('hidden')) cerrarModalSalida();
+});
+
 function prepararSalidaVencida(cantidadVencida) {
     const motivoSelect = document.getElementById('showSalidaMotivo');
     motivoSelect.value = 'vencido';
@@ -629,14 +612,18 @@ function prepararSalidaVencida(cantidadVencida) {
     document.getElementById('showSalidaCantidad').value = cantidadVencida;
     document.getElementById('showSalidaDetalle').value = 'Baja total de lotes vencidos';
     
-    document.getElementById('seccionRegistrarSalida').scrollIntoView({ behavior: 'smooth' });
+    abrirModalSalida();
 }
 
 function seleccionarLoteParaSalida(loteId, disponible) {
     document.getElementById('showSalidaLoteId').value = loteId;
     document.getElementById('showSalidaCantidad').value = Math.min(disponible, parseInt(document.getElementById('showSalidaCantidad').value) || 1);
-    document.getElementById('seccionRegistrarSalida').scrollIntoView({ behavior: 'smooth' });
+    abrirModalSalida();
 }
+
+@if($errors->has('motivo') || $errors->has('motivo_detalle') || ($errors->has('cantidad') && old('motivo')))
+document.addEventListener('DOMContentLoaded', abrirModalSalida);
+@endif
 
 function abrirModalBajaLote(loteId, disponible, fechaVenc) {
     document.getElementById('formBajaLote').action = '/operativo/inventario/lotes/' + loteId + '/baja';

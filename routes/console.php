@@ -31,6 +31,28 @@ Artisan::command('zajuna:verificar-stock-minimo', function () {
     }
 })->purpose('Genera y envía órdenes de pedido por correo electrónico al proveedor cuando el stock llegue al mínimo');
 
+Artisan::command('zajuna:desactivar-productos-vencidos', function () {
+    $hoy = now()->toDateString();
+
+    $actualizados = \App\Models\Producto::query()
+        ->where('activo', true)
+        ->whereHas('lotes', fn ($query) => $query
+            ->where('cantidad_disponible', '>', 0)
+            ->whereNotNull('fecha_vencimiento')
+            ->whereDate('fecha_vencimiento', '<', $hoy)
+        )
+        ->whereDoesntHave('lotes', fn ($query) => $query
+            ->where('cantidad_disponible', '>', 0)
+            ->where(function ($vigente) use ($hoy) {
+                $vigente->whereNull('fecha_vencimiento')
+                    ->orWhereDate('fecha_vencimiento', '>=', $hoy);
+            })
+        )
+        ->update(['activo' => false]);
+
+    $this->info("Productos vencidos marcados como inactivos: {$actualizados}");
+})->purpose('Inactiva productos cuyo stock disponible está completamente vencido');
+
 Artisan::command('zajuna:probar-correo {email}', function ($email) {
     $this->info("Enviando correo de prueba a {$email}...");
     try {
@@ -66,3 +88,4 @@ Artisan::command('zajuna:enviar-notificacion-orden {email?}', function ($email =
 // Programación de tareas automáticas (Scheduler)
 Schedule::command('zajuna:notificar-pendientes')->dailyAt('08:00');
 Schedule::command('zajuna:verificar-stock-minimo')->hourly();
+Schedule::command('zajuna:desactivar-productos-vencidos')->dailyAt('00:05');

@@ -9,7 +9,7 @@ class Producto extends Model
     protected $table    = 'producto';
     protected $fillable = [
         'proveedor_id',
-        'nombre', 'descripcion', 'precio', 'iva', 'unidad',
+        'categoria_id', 'nombre', 'descripcion', 'precio', 'iva', 'unidad',
         'stockMinimo', 'categoria',
         'codigoBarras', 'diasPerecederoMax', 'imagen', 'activo',
     ];
@@ -28,6 +28,11 @@ class Producto extends Model
     public function proveedor()
     {
         return $this->belongsTo(Proveedor::class, 'proveedor_id');
+    }
+
+    public function categoriaRelacion()
+    {
+        return $this->belongsTo(Categoria::class, 'categoria_id');
     }
 
     public function lotes()

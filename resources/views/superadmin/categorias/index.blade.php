@@ -143,7 +143,7 @@
         @if($categorias->count())
         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 mb-8">
             @foreach($categorias as $cat)
-            @php $pCount = $productosCount[$cat->nombre] ?? 0; @endphp
+            @php $pCount = $productosCount[$cat->id] ?? 0; @endphp
             <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col group hover:shadow-md transition-all duration-200">
 
                 {{-- Imagen compacta --}}
@@ -253,7 +253,7 @@
                 </thead>
                 <tbody>
                     @forelse($categorias as $cat)
-                    @php $pCount = $productosCount[$cat->nombre] ?? 0; @endphp
+                    @php $pCount = $productosCount[$cat->id] ?? 0; @endphp
                     <tr class="border-b last:border-0 hover:bg-gray-50 transition" style="border-color:#f3f0e8;">
                         <td class="px-6 py-4">
                             <div class="flex items-center gap-3">

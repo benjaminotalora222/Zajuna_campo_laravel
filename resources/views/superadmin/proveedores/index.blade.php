@@ -207,7 +207,12 @@
                         </td>
 
                         {{-- Teléfono --}}
-                        <td class="px-4 py-4 font-mono text-xs" style="color:#5a5a4f;">{{ $p->telefono ?? '—' }}</td>
+                        <td class="px-4 py-4 font-mono text-xs" style="color:#5a5a4f;">
+                            <span class="block">{{ $p->telefono ?? '—' }}</span>
+                            @if($p->telefono_secundario)
+                                <span class="block mt-1 text-gray-400">{{ $p->telefono_secundario }}</span>
+                            @endif
+                        </td>
 
                         {{-- Estado --}}
                         <td class="px-4 py-4">
@@ -434,12 +439,25 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-sm font-semibold mb-1" style="color:#1c2b16;">Teléfono de contacto</label>
-                    <input type="text" name="telefono" id="inputTelefono" value="{{ old('telefono') }}" placeholder="Ej. 300 000 0000" maxlength="25"
+                          <input type="text" name="telefono" id="inputTelefono" value="{{ old('telefono') }}" placeholder="Ej. 300 000 0000" maxlength="25" inputmode="tel"
+                              pattern="(?=(?:[^0-9]*[0-9]){1,10}[^0-9]*$)[0-9+ ()-]+"
+                              title="Máximo 10 números; se permiten espacios, guiones y paréntesis."
                            class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none transition"
                            style="border-color:#e7e0cc; background:#fafafa;"
                            onfocus="this.style.borderColor='#39a900';this.style.boxShadow='0 0 0 3px rgba(57,169,0,0.1)'"
                            onblur="this.style.borderColor='#e7e0cc';this.style.boxShadow='none'">
                     @error('telefono')<p class="text-xs mt-1 font-semibold text-red-500">{{ $message }}</p>@enderror
+                    <label class="block text-sm font-semibold mt-3 mb-1" style="color:#1c2b16;">
+                        Otro número de contacto <span class="text-xs font-normal text-gray-400">(opcional)</span>
+                    </label>
+                    <input type="text" name="telefono_secundario" id="inputTelefonoSecundario" value="{{ old('telefono_secundario') }}" placeholder="Ej. 3150000000" maxlength="10" inputmode="numeric" pattern="[0-9]*"
+                           oninput="this.value = this.value.replace(/\D/g, '')"
+                           class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none transition"
+                           style="border-color:#e7e0cc; background:#fafafa;"
+                           onfocus="this.style.borderColor='#39a900';this.style.boxShadow='0 0 0 3px rgba(57,169,0,0.1)'"
+                           onblur="this.style.borderColor='#e7e0cc';this.style.boxShadow='none'">
+                    <p class="text-[11px] mt-1" style="color:#9a9a8a;">Solo números, máximo 10.</p>
+                    @error('telefono_secundario')<p class="text-xs mt-1 font-semibold text-red-500">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label class="block text-sm font-semibold mb-1" style="color:#1c2b16;">
@@ -663,6 +681,7 @@ function abrirModalCrear() {
     document.getElementById('inputTipo').value = 'Local';
     document.getElementById('inputCorreo').value = '';
     document.getElementById('inputTelefono').value = '';
+    document.getElementById('inputTelefonoSecundario').value = '';
     document.getElementById('inputUserName').value = '';
     document.getElementById('inputPassword').value = '';
     document.getElementById('inputPasswordConfirm').value = '';
@@ -694,6 +713,7 @@ function abrirModalEditar(p) {
     document.getElementById('inputTipo').value = p.tipo || 'Local';
     document.getElementById('inputCorreo').value = p.correo || '';
     document.getElementById('inputTelefono').value = p.telefono || '';
+    document.getElementById('inputTelefonoSecundario').value = p.telefono_secundario || '';
     document.getElementById('inputUserName').value = (p.user && p.user.name) ? p.user.name : (p.nombre || '');
     document.getElementById('inputPassword').value = '';
     document.getElementById('inputPasswordConfirm').value = '';

@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Superadmin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Categoria;
+use App\Models\Lote;
 use App\Models\LogAuditoria;
+use App\Models\MovimientoInventario;
 use App\Models\Producto;
 use App\Models\Proveedor;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class ProductoController extends Controller
@@ -53,6 +56,7 @@ class ProductoController extends Controller
         // Combina categorías por defecto + registradas + las ya usadas en productos
         $categoriasDefaults    = collect(['Granos', 'Frutas', 'Verduras', 'Tubérculos', 'Lácteos', 'Carnes', 'Cereales', 'Insumos']);
         $categoriasRegistradas = Categoria::orderBy('nombre')->pluck('nombre');
+        $categoriasModulo      = Categoria::orderBy('nombre')->get(['id', 'nombre', 'activo']);
         $categoriasEnUso       = Producto::whereNotNull('categoria')->distinct()->pluck('categoria');
         $categorias            = $categoriasDefaults->merge($categoriasRegistradas)->merge($categoriasEnUso)->unique()->sort()->values();
 
@@ -68,7 +72,7 @@ class ProductoController extends Controller
             'agotado' => Producto::whereDoesntHave('lotes', fn($q) => $q->where('cantidad_disponible', '>', 0))->count(),
         ];
 
-        return view('superadmin.productos.index', compact('productos', 'categorias', 'stats', 'proveedores'));
+        return view('superadmin.productos.index', compact('productos', 'categorias', 'categoriasModulo', 'stats', 'proveedores'));
     }
 
     public function store(Request $request)
@@ -87,9 +91,11 @@ class ProductoController extends Controller
             'stockMinimo.integer'       => 'El stock mínimo debe ser un número entero (sin letras ni decimales).',
             'stockMinimo.min'           => 'El stock mínimo no puede ser negativo.',
             'stockMinimo.max'           => 'El stock mínimo no puede superar 9.999.999.',
-            'categoria.required'        => 'La categoría es obligatoria.',
-            'categoria.min'             => 'La categoría debe tener al menos 3 caracteres.',
-            'categoria.regex'           => 'La categoría no puede comenzar con números y solo debe contener letras.',
+            'cantidad_inicial.integer'  => 'La cantidad inicial debe ser un número entero.',
+            'cantidad_inicial.min'      => 'La cantidad inicial no puede ser negativa.',
+            'cantidad_inicial.max'      => 'La cantidad inicial no puede superar 9.999.999.',
+            'categoria_id.required'     => 'Debes seleccionar una categoría registrada.',
+            'categoria_id.exists'       => 'La categoría seleccionada ya no está disponible.',
             'codigoBarras.regex'        => 'El código de barras solo debe contener números.',
             'codigoBarras.max'          => 'El código de barras no puede exceder 50 dígitos.',
             'diasPerecederoMax.integer' => 'Los días perecederos deben ser un número entero (sin letras ni decimales).',
@@ -111,7 +117,8 @@ class ProductoController extends Controller
             'iva'               => ['nullable', 'numeric', 'min:0', 'max:100'],
             'unidad'            => ['required', 'string', 'max:50', 'in:kg,g,lb,litro,saco,caja,unidad,bulto,canasta'],
             'stockMinimo'       => ['nullable', 'integer', 'min:0', 'max:9999999'],
-            'categoria'         => ['required', 'string', 'min:3', 'max:100', 'regex:/^\p{L}[\p{L}\s\-]*$/u'],
+            'cantidad_inicial' => ['nullable', 'integer', 'min:0', 'max:9999999'],
+            'categoria_id'      => ['required', 'integer', 'exists:categoria,id'],
             'codigoBarras'      => ['nullable', 'string', 'max:50', 'regex:/^[0-9]+$/'],
             'diasPerecederoMax' => ['nullable', 'integer', 'min:0', 'max:3650'],
             'imagen'            => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
@@ -123,8 +130,33 @@ class ProductoController extends Controller
         }
 
         $data['activo'] = $request->input('activo') == '1' || $request->input('activo') === true;
+        $data['categoria'] = Categoria::findOrFail($data['categoria_id'])->nombre;
+        $cantidadInicial = (int) ($data['cantidad_inicial'] ?? 0);
+        unset($data['cantidad_inicial']);
 
-        Producto::create($data);
+        DB::transaction(function () use ($data, $cantidadInicial) {
+            $producto = Producto::create($data);
+
+            if ($cantidadInicial > 0) {
+                $lote = Lote::create([
+                    'producto_id'         => $producto->id,
+                    'cantidad_inicial'    => $cantidadInicial,
+                    'cantidad_disponible' => $cantidadInicial,
+                    'fecha_entrada'       => now()->toDateString(),
+                    'notas'               => 'Stock inicial',
+                ]);
+
+                MovimientoInventario::create([
+                    'producto_id'     => $producto->id,
+                    'lote_id'         => $lote->id,
+                    'user_id'         => auth()->id(),
+                    'tipo'            => 'entrada',
+                    'cantidad'        => $cantidadInicial,
+                    'motivo'          => 'Stock inicial',
+                    'fechaMovimiento' => now(),
+                ]);
+            }
+        });
 
         LogAuditoria::registrar('Productos', 'Creación', "Se creó el producto: {$data['nombre']}");
 
@@ -148,9 +180,11 @@ class ProductoController extends Controller
             'stockMinimo.integer'       => 'El stock mínimo debe ser un número entero (sin letras ni decimales).',
             'stockMinimo.min'           => 'El stock mínimo no puede ser negativo.',
             'stockMinimo.max'           => 'El stock mínimo no puede superar 9.999.999.',
-            'categoria.required'        => 'La categoría es obligatoria.',
-            'categoria.min'             => 'La categoría debe tener al menos 3 caracteres.',
-            'categoria.regex'           => 'La categoría no puede comenzar con números y solo debe contener letras.',
+            'cantidad_ingresar.integer' => 'La cantidad a ingresar debe ser un número entero.',
+            'cantidad_ingresar.min'     => 'La cantidad a ingresar no puede ser negativa.',
+            'cantidad_ingresar.max'     => 'La cantidad a ingresar no puede superar 9.999.999.',
+            'categoria_id.required'     => 'Debes seleccionar una categoría registrada.',
+            'categoria_id.exists'       => 'La categoría seleccionada ya no está disponible.',
             'codigoBarras.regex'        => 'El código de barras solo debe contener números.',
             'codigoBarras.max'          => 'El código de barras no puede exceder 50 dígitos.',
             'diasPerecederoMax.integer' => 'Los días perecederos deben ser un número entero (sin letras ni decimales).',
@@ -172,7 +206,8 @@ class ProductoController extends Controller
             'iva'               => ['nullable', 'numeric', 'min:0', 'max:100'],
             'unidad'            => ['required', 'string', 'max:50', 'in:kg,g,lb,litro,saco,caja,unidad,bulto,canasta'],
             'stockMinimo'       => ['nullable', 'integer', 'min:0', 'max:9999999'],
-            'categoria'         => ['required', 'string', 'min:3', 'max:100', 'regex:/^\p{L}[\p{L}\s\-]*$/u'],
+            'cantidad_ingresar' => ['nullable', 'integer', 'min:0', 'max:9999999'],
+            'categoria_id'      => ['required', 'integer', 'exists:categoria,id'],
             'codigoBarras'      => ['nullable', 'string', 'max:50', 'regex:/^[0-9]+$/'],
             'diasPerecederoMax' => ['nullable', 'integer', 'min:0', 'max:3650'],
             'imagen'            => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
@@ -185,7 +220,33 @@ class ProductoController extends Controller
         }
 
         $data['activo'] = $request->input('activo') == '1' || $request->input('activo') === true;
-        $producto->update($data);
+        $data['categoria'] = Categoria::findOrFail($data['categoria_id'])->nombre;
+        $cantidadIngresar = (int) ($data['cantidad_ingresar'] ?? 0);
+        unset($data['cantidad_ingresar']);
+
+        DB::transaction(function () use ($producto, $data, $cantidadIngresar) {
+            $producto->update($data);
+
+            if ($cantidadIngresar > 0) {
+                $lote = Lote::create([
+                    'producto_id'         => $producto->id,
+                    'cantidad_inicial'    => $cantidadIngresar,
+                    'cantidad_disponible' => $cantidadIngresar,
+                    'fecha_entrada'       => now()->toDateString(),
+                    'notas'               => 'Entrada desde edición de producto',
+                ]);
+
+                MovimientoInventario::create([
+                    'producto_id'     => $producto->id,
+                    'lote_id'         => $lote->id,
+                    'user_id'         => auth()->id(),
+                    'tipo'            => 'entrada',
+                    'cantidad'        => $cantidadIngresar,
+                    'motivo'          => 'Entrada desde edición de producto',
+                    'fechaMovimiento' => now(),
+                ]);
+            }
+        });
 
         LogAuditoria::registrar('Productos', 'Actualización', "Se actualizó el producto: {$producto->nombre}");
 

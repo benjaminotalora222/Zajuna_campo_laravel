@@ -13,6 +13,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class VentaController extends Controller
 {
@@ -108,7 +109,7 @@ class VentaController extends Controller
         }
 
         $ventas      = $query->paginate(10)->withQueryString();
-        $productos   = Producto::where('activo', true)->orderBy('nombre')->get();
+        $productos   = Producto::with('lotes')->where('activo', true)->orderBy('nombre')->get();
         $proveedores = Proveedor::orderBy('nombre')->get();
 
         $hoy   = now();
@@ -423,10 +424,8 @@ class VentaController extends Controller
         ));
     }
 
-    public function store(Request $request)
+    private function validarDatosVenta(Request $request): void
     {
-        $this->soloOperativo();
-
         $messages = [
             'fechaVenta.required'            => 'La fecha de la venta es obligatoria.',
             'fechaVenta.before_or_equal'     => 'La fecha de la venta no puede ser una fecha futura.',
@@ -456,10 +455,61 @@ class VentaController extends Controller
             'items.*.precioUnitario' => 'required|numeric|min:0|max:99999999.99',
             'items.*.porcentaje_iva' => 'nullable|numeric|min:0|max:100',
         ], $messages);
+    }
+
+    /**
+     * Verifica que el stock disponible cubra las cantidades totales solicitadas por producto.
+     * Lanza ValidationException si algún producto no tiene stock suficiente.
+     */
+    private function validarStockDisponible(array $items): void
+    {
+        $cantidadesPorProducto = [];
+        foreach ($items as $item) {
+            $prodId = (int) $item['idProducto'];
+            $cantidadesPorProducto[$prodId] = ($cantidadesPorProducto[$prodId] ?? 0) + (int) $item['cantidad'];
+        }
+
+        $productos = Producto::whereIn('id', array_keys($cantidadesPorProducto))
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+
+        $erroresStock = [];
+        foreach ($cantidadesPorProducto as $prodId => $cantidadSolicitada) {
+            $producto = $productos->get($prodId);
+            if (!$producto) {
+                $erroresStock[] = "El producto seleccionado (#{$prodId}) no existe.";
+                continue;
+            }
+
+            $stockDisponible = (int) $producto->lotes()
+                ->where('cantidad_disponible', '>', 0)
+                ->lockForUpdate()
+                ->sum('cantidad_disponible');
+
+            $unidad = $producto->unidad ? " {$producto->unidad}" : '';
+            if ($stockDisponible <= 0) {
+                $erroresStock[] = "El producto \"{$producto->nombre}\" no tiene stock disponible (0{$unidad}).";
+            } elseif ($cantidadSolicitada > $stockDisponible) {
+                $erroresStock[] = "Stock insuficiente para \"{$producto->nombre}\": intentas vender {$cantidadSolicitada}{$unidad}, pero solo hay {$stockDisponible}{$unidad} disponibles.";
+            }
+        }
+
+        if (!empty($erroresStock)) {
+            throw ValidationException::withMessages(['items' => $erroresStock]);
+        }
+    }
+
+    public function store(Request $request)
+    {
+        $this->soloOperativo();
+        $this->validarDatosVenta($request);
 
         $ventaCreada = null;
 
         DB::transaction(function () use ($request, &$ventaCreada) {
+            $this->validarStockDisponible($request->items);
+
             $totalSubtotal = 0;
             $totalIva      = 0;
             $totalGeneral  = 0;
@@ -489,7 +539,11 @@ class VentaController extends Controller
 
                 $producto = Producto::find($item['idProducto']);
                 if ($producto) {
-                    $this->descontarStockFefo($producto, $cantidad, 'Venta - ' . ($request->cliente ?: 'Sin nombre'));
+                    if (!$this->descontarStockFefo($producto, $cantidad, 'Venta - ' . ($request->cliente ?: 'Sin nombre'))) {
+                        throw ValidationException::withMessages([
+                            'items' => ["Stock insuficiente para \"{$producto->nombre}\"."],
+                        ]);
+                    }
                     \App\Services\OrdenPedidoService::verificarYGenerarAutomaticamente($producto, auth()->id());
                 }
             }
@@ -527,16 +581,7 @@ class VentaController extends Controller
             abort(403, 'No tienes permiso para modificar esta venta.');
         }
 
-        $request->validate([
-            'fechaVenta'             => 'required|date',
-            'cliente'                => 'nullable|string|max:255',
-            'observaciones'          => 'nullable|string|max:500',
-            'items'                  => 'required|array|min:1',
-            'items.*.idProducto'     => 'required|exists:producto,id',
-            'items.*.cantidad'       => 'required|integer|min:1',
-            'items.*.precioUnitario' => 'required|numeric|min:0',
-            'items.*.porcentaje_iva' => 'nullable|numeric|min:0|max:100',
-        ]);
+        $this->validarDatosVenta($request);
 
         DB::transaction(function () use ($request, $venta) {
             foreach ($venta->items as $item) {
@@ -545,6 +590,8 @@ class VentaController extends Controller
                     $this->revertirStockFefo($producto, $item->cantidad, 'Reverso de venta (edición)');
                 }
             }
+
+            $this->validarStockDisponible($request->items);
 
             $venta->items()->delete();
             $totalSubtotal = 0;
@@ -576,7 +623,12 @@ class VentaController extends Controller
 
                 $producto = Producto::find($item['idProducto']);
                 if ($producto) {
-                    $this->descontarStockFefo($producto, $cantidad, 'Venta (edición) - ' . ($request->cliente ?: 'Sin nombre'));
+                    if (!$this->descontarStockFefo($producto, $cantidad, 'Venta (edición) - ' . ($request->cliente ?: 'Sin nombre'))) {
+                        throw ValidationException::withMessages([
+                            'items' => ["Stock insuficiente para \"{$producto->nombre}\"."],
+                        ]);
+                    }
+                    \App\Services\OrdenPedidoService::verificarYGenerarAutomaticamente($producto, auth()->id());
                 }
             }
 

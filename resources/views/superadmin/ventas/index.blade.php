@@ -588,6 +588,7 @@
         <form id="formVenta" method="POST" class="px-7 py-6 space-y-5">
             @csrf
             <input type="hidden" name="_method" id="formMethod" value="POST">
+            <input type="hidden" name="_editing_venta_id" id="editingVentaId" value="">
 
             @if($errors->any())
             <div class="px-4 py-3 rounded-xl text-sm" style="background:#fef2f2; border:1px solid #fca5a5; color:#991b1b;">
@@ -1112,6 +1113,7 @@ function abrirModalCrear() {
     document.getElementById('btnGuardar').textContent     = 'Registrar venta';
     document.getElementById('formVenta').action = '{{ route("superadmin.ventas.store") }}';
     document.getElementById('formMethod').value = 'POST';
+    document.getElementById('editingVentaId').value = '';
     document.getElementById('inputCliente').value       = '';
     document.getElementById('inputFechaVenta').value    = '{{ now()->toDateString() }}';
     document.getElementById('inputObservaciones').value = '';
@@ -1125,6 +1127,7 @@ function abrirModalEditar(venta) {
     document.getElementById('btnGuardar').textContent     = 'Guardar cambios';
     document.getElementById('formVenta').action = '/superadmin/ventas/' + venta.id;
     document.getElementById('formMethod').value = 'PUT';
+    document.getElementById('editingVentaId').value = venta.id;
     document.getElementById('inputCliente').value       = venta.cliente || '';
     document.getElementById('inputFechaVenta').value    = venta.fecha_venta ? venta.fecha_venta.substring(0,10) : (venta.fechaVenta ? venta.fechaVenta.substring(0,10) : '');
     document.getElementById('inputObservaciones').value = venta.observaciones || '';
@@ -1146,7 +1149,40 @@ function abrirModalEliminar(id) {
 }
 
 @if($errors->any())
-    document.addEventListener('DOMContentLoaded', () => abrirModalCrear());
+    document.addEventListener('DOMContentLoaded', () => {
+        @if(old('_method') === 'PUT' && old('_editing_venta_id'))
+            document.getElementById('modalFormTitle').textContent = 'Editar Venta';
+            document.getElementById('btnGuardar').textContent     = 'Guardar cambios';
+            document.getElementById('formVenta').action = '/superadmin/ventas/' + @json(old('_editing_venta_id'));
+            document.getElementById('formMethod').value = 'PUT';
+            document.getElementById('editingVentaId').value = @json(old('_editing_venta_id'));
+            limpiarItems();
+            abrirModal('modalForm');
+        @else
+            abrirModalCrear();
+        @endif
+
+        @if(old('cliente'))
+            document.getElementById('inputCliente').value = @json(old('cliente'));
+        @endif
+        @if(old('fechaVenta'))
+            document.getElementById('inputFechaVenta').value = @json(old('fechaVenta'));
+        @endif
+        @if(old('observaciones'))
+            document.getElementById('inputObservaciones').value = @json(old('observaciones'));
+        @endif
+        @if(is_array(old('items')) && count(old('items')) > 0)
+            limpiarItems();
+            @foreach(old('items') as $oldItem)
+                agregarItem(
+                    @json($oldItem['idProducto'] ?? null),
+                    @json($oldItem['cantidad'] ?? 1),
+                    @json($oldItem['precioUnitario'] ?? ''),
+                    @json($oldItem['porcentaje_iva'] ?? 0)
+                );
+            @endforeach
+        @endif
+    });
 @endif
 </script>
 

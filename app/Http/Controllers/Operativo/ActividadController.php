@@ -185,7 +185,8 @@ class ActividadController extends Controller
         if (!empty($eliminar)) {
             $docsFiltrados = [];
             foreach ($docs as $d) {
-                if (in_array($d['path'], $eliminar)) {
+                if (in_array($d['path'],
+                 $eliminar)) {
                     Storage::disk('public')->delete($d['path']);
                 } else {
                     $docsFiltrados[] = $d;

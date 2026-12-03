@@ -24,18 +24,34 @@ class ProductoController extends Controller
     {
         $this->soloSuperadmin();
 
-        $query = Producto::with('lotes')->orderBy('updated_at', 'desc')->orderBy('id', 'desc');
+        $query = Producto::with(['lotes', 'categoriaRelacion'])->orderBy('updated_at', 'desc')->orderBy('id', 'desc');
 
         if ($search = $request->input('search')) {
             $query->where(function ($q) use ($search) {
                 $q->where('nombre',      'like', "%{$search}%")
                   ->orWhere('codigoBarras','like', "%{$search}%")
-                  ->orWhere('categoria', 'like', "%{$search}%");
+                  ->orWhere('categoria', 'like', "%{$search}%")
+                  ->orWhereHas('categoriaRelacion', fn($c) => $c->where('nombre', 'like', "%{$search}%"));
             });
         }
 
         if ($cat = $request->input('categoria')) {
-            $query->where('categoria', $cat);
+            if (is_numeric($cat)) {
+                $categoriaObj = Categoria::find((int) $cat);
+                if ($categoriaObj) {
+                    $query->where(function ($q) use ($categoriaObj) {
+                        $q->where('categoria_id', $categoriaObj->id)
+                          ->orWhereRaw('LOWER(TRIM(categoria)) = ?', [mb_strtolower(trim($categoriaObj->nombre))]);
+                    });
+                } else {
+                    $query->where('categoria_id', (int) $cat);
+                }
+            } else {
+                $query->where(function ($q) use ($cat) {
+                    $q->whereRaw('LOWER(TRIM(categoria)) = ?', [mb_strtolower(trim($cat))])
+                      ->orWhereHas('categoriaRelacion', fn($c) => $c->whereRaw('LOWER(TRIM(nombre)) = ?', [mb_strtolower(trim($cat))]));
+                });
+            }
         }
 
         if ($request->input('stock') === 'bajo') {
@@ -53,12 +69,9 @@ class ProductoController extends Controller
 
         $productos    = $query->paginate(10)->withQueryString();
 
-        // Combina categorías por defecto + registradas + las ya usadas en productos
-        $categoriasDefaults    = collect(['Granos', 'Frutas', 'Verduras', 'Tubérculos', 'Lácteos', 'Carnes', 'Cereales', 'Insumos']);
-        $categoriasRegistradas = Categoria::orderBy('nombre')->pluck('nombre');
-        $categoriasModulo      = Categoria::orderBy('nombre')->get(['id', 'nombre', 'activo']);
-        $categoriasEnUso       = Producto::whereNotNull('categoria')->distinct()->pluck('categoria');
-        $categorias            = $categoriasDefaults->merge($categoriasRegistradas)->merge($categoriasEnUso)->unique()->sort()->values();
+        // Solo las categorías registradas en el módulo de Categorías
+        $categoriasModulo = Categoria::orderBy('nombre')->get(['id', 'nombre', 'activo']);
+        $categorias       = $categoriasModulo->pluck('nombre');
 
         $proveedores = Proveedor::orderBy('nombre')->get(['id', 'nombre', 'codigo']);
 

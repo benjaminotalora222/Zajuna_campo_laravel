@@ -76,8 +76,8 @@
                 <select name="categoria" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
                         style="border-color:#e7e0cc; background:#fafafa;">
                     <option value="">Todas las categorías</option>
-                    @foreach($categorias as $cat)
-                        <option value="{{ $cat }}" {{ request('categoria') === $cat ? 'selected' : '' }}>{{ $cat }}</option>
+                    @foreach($categoriasModulo as $cat)
+                        <option value="{{ $cat->id }}" {{ (string) request('categoria') === (string) $cat->id || request('categoria') === $cat->nombre ? 'selected' : '' }}>{{ $cat->nombre }}</option>
                     @endforeach
                 </select>
             </div>
@@ -116,7 +116,8 @@
                 'Tubérculos'   => ['bg'=>'#ffedd5','color'=>'#9a3412'],
                 'Cereales'     => ['bg'=>'#fef3c7','color'=>'#92400e'],
             ];
-            $cc = $catColors[$p->categoria] ?? ['bg'=>'#f1f5f9','color'=>'#475569'];
+            $catNombre = $p->categoriaRelacion?->nombre ?? $p->categoria;
+            $cc = $catColors[$catNombre] ?? ['bg'=>'#f1f5f9','color'=>'#475569'];
 
             $stockColor = match($p->stock_estado) {
                 'agotado' => '#ef4444',
@@ -165,10 +166,10 @@
 
                 <div class="mt-auto">
                     {{-- Categoría badge --}}
-                    @if($p->categoria)
+                    @if($catNombre)
                     <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold mb-2"
                           style="background:{{ $cc['bg'] }}; color:{{ $cc['color'] }};">
-                        {{ $p->categoria }}
+                        {{ $catNombre }}
                     </span>
                     @endif
 

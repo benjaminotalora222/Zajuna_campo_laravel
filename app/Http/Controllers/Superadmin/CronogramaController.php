@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Actividad;
 use App\Models\Evento;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class CronogramaController extends Controller
 {
@@ -69,6 +70,10 @@ class CronogramaController extends Controller
             'tipo.in'              => 'El tipo de evento seleccionado no es válido.',
         ]);
 
+        if ($choque = Evento::buscarConflicto($data)) {
+            throw ValidationException::withMessages(['hora_inicio' => $choque->mensajeConflicto()]);
+        }
+
         $data['creado_por'] = auth()->id();
         $evento = Evento::create($data);
 
@@ -123,6 +128,10 @@ class CronogramaController extends Controller
             'tipo.required'        => 'Debes seleccionar el tipo de evento.',
             'tipo.in'              => 'El tipo de evento seleccionado no es válido.',
         ]);
+
+        if ($choque = Evento::buscarConflicto($data, $evento->id)) {
+            throw ValidationException::withMessages(['hora_inicio' => $choque->mensajeConflicto()]);
+        }
 
         $evento->update($data);
 

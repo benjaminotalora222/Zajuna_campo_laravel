@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Superadmin;
 use App\Http\Controllers\Controller;
 use App\Models\LogAuditoria;
 use App\Models\ProyectoInvestigacion;
+use App\Models\ProyectoResponsable;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -20,7 +21,7 @@ class ProyectoController extends Controller
     {
         $this->soloSuperadmin();
 
-        $query = ProyectoInvestigacion::with(['responsable', 'aprendices']);
+        $query = ProyectoInvestigacion::with(['responsable', 'aprendices', 'fases.responsable', 'responsables']);
 
         if ($search = $request->input('search')) {
             $query->where(function ($q) use ($search) {
@@ -80,16 +81,24 @@ class ProyectoController extends Controller
             'imagen'          => 'nullable|image|max:2048',
             'aprendices'      => 'nullable|array',
             'aprendices.*'    => 'exists:aprendices,id',
-        ], $messages);
+            'responsables'    => 'nullable|array|max:20',
+        ] + ProyectoResponsable::reglas(), $messages + ProyectoResponsable::mensajes() + ['responsables.max' => 'Puedes registrar máximo 20 responsables por proyecto.']);
 
         $aprendicesIds = $request->input('aprendices', []);
         unset($data['aprendices']);
+        $responsables = $data['responsables'] ?? [];
+        unset($data['responsables']);
 
         if ($request->hasFile('imagen')) {
             $data['imagen'] = $request->file('imagen')->store('proyectos', 'public');
         }
 
         $proyecto = ProyectoInvestigacion::create($data);
+
+        // Responsables registrados en el formulario (tipo y número de documento, nombre, teléfono)
+        foreach (array_values($responsables) as $r) {
+            $proyecto->responsables()->create(ProyectoResponsable::limpiar($r));
+        }
 
         if (!empty($aprendicesIds)) {
             $proyecto->aprendices()->sync($aprendicesIds);
@@ -105,60 +114,6 @@ class ProyectoController extends Controller
                          ->with('success', 'Proyecto creado correctamente.');
     }
 
-    public function update(Request $request, ProyectoInvestigacion $proyecto)
-    {
-        $this->soloSuperadmin();
-
-        $messages = [
-            'nombre.required'          => 'El nombre del proyecto es obligatorio.',
-            'nombre.min'               => 'El nombre del proyecto debe tener al menos 3 caracteres.',
-            'nombre.regex'             => 'El nombre del proyecto no puede comenzar con números.',
-            'estado.required'          => 'El estado del proyecto es obligatorio.',
-            'porcentajeAvance.integer' => 'El porcentaje de avance debe ser un número entero entre 0 y 100.',
-            'porcentajeAvance.min'     => 'El porcentaje de avance no puede ser menor a 0.',
-            'porcentajeAvance.max'     => 'El porcentaje de avance no puede ser mayor a 100.',
-            'fecha_fin.after_or_equal' => 'La fecha de fin no puede ser anterior a la fecha de inicio.',
-            'imagen.image'             => 'El archivo debe ser una imagen válida (JPG, PNG).',
-            'imagen.max'               => 'La imagen no debe superar los 2MB.',
-        ];
-
-        $data = $request->validate([
-            'nombre'          => ['required', 'string', 'min:3', 'max:255', 'regex:/^\p{L}/u'],
-            'descripcion'     => 'nullable|string|max:1000',
-            'objetivos'       => 'nullable|string',
-            'estado'          => 'required|in:en_progreso,planificado,completado,pausado',
-            'fecha_inicio'    => 'nullable|date',
-            'fecha_fin'       => 'nullable|date|after_or_equal:fecha_inicio',
-            'responsable_id'  => 'nullable|exists:users,id',
-            'porcentajeAvance'=> 'nullable|integer|min:0|max:100',
-            'imagen'          => 'nullable|image|max:2048',
-            'aprendices'      => 'nullable|array',
-            'aprendices.*'    => 'exists:aprendices,id',
-        ], $messages);
-
-        $aprendicesIds = $request->input('aprendices', []);
-        unset($data['aprendices']);
-
-        if ($request->hasFile('imagen')) {
-            if ($proyecto->imagen) Storage::disk('public')->delete($proyecto->imagen);
-            $data['imagen'] = $request->file('imagen')->store('proyectos', 'public');
-        }
-
-        $proyecto->update($data);
-
-        $proyecto->aprendices()->sync($aprendicesIds);
-        if (!empty($aprendicesIds)) {
-            \App\Models\Aprendiz::whereIn('id', $aprendicesIds)->update([
-                'proyecto_id'     => $proyecto->id,
-                'nombre_proyecto' => $proyecto->nombre,
-            ]);
-        }
-
-        LogAuditoria::registrar('Proyectos', 'Actualización', "Se actualizó el proyecto: {$proyecto->nombre}");
-
-        return redirect()->route('superadmin.proyectos.index')
-                         ->with('success', 'Proyecto actualizado correctamente.');
-    }
 
     public function destroy(ProyectoInvestigacion $proyecto)
     {

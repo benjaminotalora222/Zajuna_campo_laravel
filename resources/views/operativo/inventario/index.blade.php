@@ -48,8 +48,14 @@
                 <option value="vencido" @selected(request('stock') === 'vencido')>⚠️ Con productos vencidos</option>
             </select>
         </div>
+            <div class="min-w-[190px]">
+                <select name="orden" class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                    <option value="">Orden normal</option>
+                    <option value="permanencia" @selected(request('orden') === 'permanencia')>Más tiempo en inventario</option>
+                </select>
+            </div>
         <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white shadow-xs" style="background:#39a900;">Filtrar</button>
-        @if(request()->hasAny(['search','proveedor_id','stock']))
+        @if(request()->hasAny(['search','proveedor_id','stock','orden']))
             <a href="{{ route('operativo.inventario.index') }}"
                class="px-5 py-2.5 rounded-xl text-sm font-bold border hover:bg-gray-50"
                style="border-color:#e7e0cc; color:#5a5a4f;">Limpiar</a>
@@ -58,7 +64,12 @@
 
     {{-- TABLA --}}
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-        @if($productos->isEmpty())
+        @if($productos->isEmpty() && request('proveedor_id') && ($provSinProductos = $proveedores->firstWhere('id', (int) request('proveedor_id'))))
+            <div class="py-16 text-center" style="color:#9a9a8a;">
+                <p class="text-sm font-semibold">El proveedor {{ $provSinProductos->nombre }} no tiene productos registrados{{ request()->hasAny(['search','estado','stock']) && (request('search') || request('estado') || request('stock')) ? ' con los filtros aplicados' : '' }}.</p>
+                <p class="text-xs mt-1">Prueba con otro proveedor o quita los filtros.</p>
+            </div>
+        @elseif($productos->isEmpty())
             <p class="px-6 py-16 text-sm text-center" style="color:#9a9a8a;">No hay productos en inventario con los filtros aplicados.</p>
         @else
             <div class="overflow-x-auto">
@@ -69,6 +80,7 @@
                             <th class="text-left px-5 py-3.5 font-semibold" style="color:#5a5a4f;">Proveedor</th>
                             <th class="text-right px-5 py-3.5 font-semibold" style="color:#5a5a4f;">Stock total</th>
                             <th class="text-left px-5 py-3.5 font-semibold" style="color:#5a5a4f;">Lote próx. vencer</th>
+                            <th class="text-left px-5 py-3.5 font-semibold" style="color:#5a5a4f;">Tiempo en inventario</th>
                             <th class="text-left px-5 py-3.5 font-semibold" style="color:#5a5a4f;">Estado / Alerta</th>
                             <th class="text-center px-5 py-3.5 font-semibold" style="color:#5a5a4f;">Acciones</th>
                         </tr>
@@ -142,6 +154,7 @@
                                         <span style="color:#9a9a8a;">—</span>
                                     @endif
                                 </td>
+                            @include('partials.permanencia-celda', ['producto' => $p, 'clase' => 'px-5 py-3.5'])
                                 <td class="px-5 py-3.5">
                                     <div class="flex flex-col gap-1 items-start">
                                         <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold"

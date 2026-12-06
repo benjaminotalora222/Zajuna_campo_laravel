@@ -53,6 +53,8 @@ class ConsignacionController extends Controller
             }
         }
 
+        $queryProductos->conPermanencia($request->input('orden') === 'permanencia');
+
         $productos = $queryProductos->paginate(10, ['*'], 'pag_prod')->withQueryString();
 
         // ── TAB CONSIGNACIÓN ─────────────────────────────────────────

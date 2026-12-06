@@ -96,6 +96,15 @@
         </div>
     </div>
 
+    {{-- PESTAÑAS DEL MÓDULO --}}
+    @php $pestanaActiva = in_array(request('pestana'), ['ventas', 'estadisticas'], true) ? request('pestana') : 'ventas'; @endphp
+    @include('partials.pestanas-modulo', ['pestanas' => [
+        'ventas'       => ['label' => 'Ventas registradas', 'icono' => '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'],
+        'estadisticas' => ['label' => 'Gráfico y más vendidos', 'icono' => '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>'],
+    ], 'activa' => $pestanaActiva])
+
+    {{-- ══ PESTAÑA: GRÁFICO Y MÁS VENDIDOS ══ --}}
+    <div data-panel-pestana="estadisticas" class="{{ $pestanaActiva === 'estadisticas' ? '' : 'hidden' }}">
     {{-- GRÁFICO DE VENTAS + PRODUCTOS MÁS VENDIDOS --}}
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
 
@@ -311,6 +320,10 @@
 
     </div>
 
+    </div>
+
+    {{-- ══ PESTAÑA: VENTAS REGISTRADAS ══ --}}
+    <div data-panel-pestana="ventas" class="{{ $pestanaActiva === 'ventas' ? '' : 'hidden' }}">
     {{-- FILTROS --}}
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 mb-6">
         <form method="GET" action="{{ route('operativo.ventas.index') }}" class="flex flex-wrap gap-3 items-end">
@@ -328,7 +341,7 @@
             </div>
             <div class="min-w-[160px]">
                 <label class="block text-xs font-semibold mb-1.5" style="color:#5a5a4f;">Proveedor</label>
-                <select name="proveedor_id" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                <select data-buscable name="proveedor_id" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
                     <option value="">Todos</option>
                     @foreach($proveedores as $p)
                         <option value="{{ $p->id }}" {{ request('proveedor_id') == $p->id ? 'selected' : '' }}>
@@ -512,6 +525,7 @@
         <div class="px-6 py-4 border-t text-xs" style="border-color:#f3f0e8; color:#9a9a8a;">Mostrando {{ $ventas->count() }} venta{{ $ventas->count()!=1?'s':'' }}</div>
         @endif
     </div>
+    </div>
 </div>
 
 {{-- ══ MODAL CREAR / EDITAR (multi-ítem con IVA) ══════════════════ --}}
@@ -529,7 +543,7 @@
                 </div>
                 <div>
                     <h2 id="modalFormTitle" class="text-lg font-extrabold" style="color:#1c2b16;">Nueva Venta</h2>
-                    <p class="text-xs text-gray-500">Agrega productos, define cantidades, precios e impuestos (IVA).</p>
+                    <p class="text-xs text-gray-500">Agrega productos y define cantidades y precios. El IVA lo toma cada producto.</p>
                 </div>
             </div>
             <button onclick="cerrarModal('modalForm')" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-gray-100 transition" style="color:#9a9a8a;">
@@ -580,7 +594,7 @@
                         <label class="text-sm font-bold block" style="color:#1c2b16;">
                             Productos y Detalle de Venta <span style="color:#ef4444;">*</span>
                         </label>
-                        <span class="text-xs text-gray-400">Puedes asignar la tarifa de IVA a cada producto individualmente</span>
+                        <span class="text-xs text-gray-400">El IVA de cada producto es el que se le asignó al crearlo y no se puede cambiar</span>
                     </div>
                     <button type="button" onclick="agregarItem()"
                             class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition hover:opacity-90 shadow-xs"
@@ -723,63 +737,14 @@ function buildSelectOptions(selectedId = null) {
     return opts;
 }
 
+/** Muestra el IVA del ítem (solo lectura: viene del producto). */
 function setIvaValue(i, val) {
-    const num = (val !== null && val !== undefined && val !== '') ? parseFloat(val) : 0;
-    const select = document.getElementById(`ivaSelect_${i}`);
-    const customWrap = document.getElementById(`ivaCustomWrap_${i}`);
-    const customInput = document.getElementById(`ivaCustomInput_${i}`);
+    const num = (val !== null && val !== undefined && val !== '') ? (parseFloat(val) || 0) : 0;
     const hiddenInput = document.getElementById(`porcentajeIvaFinal_${i}`);
-
-    if (!select || !hiddenInput) return;
-
-    if ([0, 5, 19].includes(num)) {
-        select.value = String(num);
-        if (customWrap) customWrap.classList.add('hidden');
-        if (customInput) customInput.value = '';
-        hiddenInput.value = num;
-    } else {
-        select.value = 'custom';
-        if (customWrap) customWrap.classList.remove('hidden');
-        if (customInput) customInput.value = num;
-        hiddenInput.value = num;
-    }
-}
-
-function onIvaSelectChange(i) {
-    const select = document.getElementById(`ivaSelect_${i}`);
-    const customWrap = document.getElementById(`ivaCustomWrap_${i}`);
-    const customInput = document.getElementById(`ivaCustomInput_${i}`);
-    const hiddenInput = document.getElementById(`porcentajeIvaFinal_${i}`);
-
-    if (!select || !hiddenInput) return;
-
-    if (select.value === 'custom') {
-        if (customWrap) customWrap.classList.remove('hidden');
-        if (customInput) {
-            customInput.focus();
-            hiddenInput.value = parseFloat(customInput.value) || 0;
-        }
-    } else {
-        if (customWrap) customWrap.classList.add('hidden');
-        if (customInput) customInput.value = '';
-        hiddenInput.value = parseFloat(select.value) || 0;
-    }
-    recalcularTotal();
-}
-
-function onCustomIvaInput(i) {
-    const customInput = document.getElementById(`ivaCustomInput_${i}`);
-    const hiddenInput = document.getElementById(`porcentajeIvaFinal_${i}`);
-    if (!customInput || !hiddenInput) return;
-
-    let val = parseFloat(customInput.value);
-    if (isNaN(val) || val < 0) val = 0;
-    if (val > 100) {
-        val = 100;
-        customInput.value = 100;
-    }
-    hiddenInput.value = val;
-    recalcularTotal();
+    const texto = document.querySelector(`#ivaTexto_${i} span`);
+    if (!hiddenInput) return;
+    hiddenInput.value = num;
+    if (texto) texto.textContent = document.querySelector(`select[name="items[${i}][idProducto]"]`)?.value ? `${num}%` : '—';
 }
 
 function agregarItem(idProducto = null, cantidad = 1, precio = '', porcentajeIva = null) {
@@ -794,7 +759,7 @@ function agregarItem(idProducto = null, cantidad = 1, precio = '', porcentajeIva
     row.innerHTML = `
         <div class="col-span-12 sm:col-span-4">
             <label class="block text-[11px] font-bold text-gray-500 sm:hidden mb-1">Producto</label>
-            <select name="items[${i}][idProducto]" required
+            <select data-buscable data-placeholder="🔍 Escribe el nombre del producto..." name="items[${i}][idProducto]" required
                     class="w-full px-3 py-2 rounded-lg border text-xs outline-none bg-white font-medium"
                     style="border-color:#e7e0cc;"
                     onchange="onProductoChange(this, ${i})">
@@ -824,23 +789,11 @@ function agregarItem(idProducto = null, cantidad = 1, precio = '', porcentajeIva
         <div class="col-span-6 sm:col-span-2">
             <label class="block text-[11px] font-bold text-gray-500 sm:hidden mb-1">IVA (%)</label>
             <input type="hidden" name="items[${i}][porcentaje_iva]" id="porcentajeIvaFinal_${i}" value="0">
-            <select id="ivaSelect_${i}" onchange="onIvaSelectChange(${i})"
-                    class="w-full px-2 py-2 rounded-lg border text-xs outline-none bg-white font-medium cursor-pointer"
-                    style="border-color:#e7e0cc;">
-                <option value="0">0% (Sin IVA)</option>
-                <option value="5">5%</option>
-                <option value="19">19% (General)</option>
-                <option value="custom">Otro %</option>
-            </select>
-            <div id="ivaCustomWrap_${i}" class="mt-1 hidden">
-                <div class="relative">
-                    <input type="number" id="ivaCustomInput_${i}" min="0" max="100" step="0.1"
-                           placeholder="%"
-                           class="w-full pl-2 pr-5 py-1 rounded-lg border text-xs text-right bg-white outline-none"
-                           style="border-color:#e7e0cc;"
-                           oninput="onCustomIvaInput(${i})">
-                    <span class="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 font-bold">%</span>
-                </div>
+            <div id="ivaTexto_${i}" title="El IVA se definió al crear el producto y no se puede cambiar"
+                 class="w-full px-2 py-2 rounded-lg border text-xs text-center font-bold flex items-center justify-center gap-1 cursor-not-allowed select-none"
+                 style="border-color:#e7e0cc; background:#f3f0e8; color:#5a5a4f;">
+                <svg class="w-3 h-3 shrink-0 opacity-60" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                <span>—</span>
             </div>
         </div>
         <div class="col-span-6 sm:col-span-2 flex items-center justify-between gap-1 pt-1 sm:pt-0">
@@ -896,6 +849,7 @@ function onProductoChange(sel, i, updateIva = true) {
     }
 
     if (updateIva && opt && opt.value) {
+        // El IVA es el del producto (no editable)
         setIvaValue(i, parseFloat(iva) || 0);
     }
 

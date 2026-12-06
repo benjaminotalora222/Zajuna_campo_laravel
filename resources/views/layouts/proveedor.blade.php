@@ -265,5 +265,6 @@
 
 @include('partials.name-field-guards')
 
+@include('partials.confirmar-salida')
 </body>
 </html>

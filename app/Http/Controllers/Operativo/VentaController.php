@@ -7,6 +7,7 @@ use App\Models\LogAuditoria;
 use App\Models\MovimientoInventario;
 use App\Models\Producto;
 use App\Models\Proveedor;
+use App\Models\TarifaIva;
 use App\Models\Venta;
 use App\Models\VentaItem;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -500,10 +501,31 @@ class VentaController extends Controller
         }
     }
 
+    /**
+     * El IVA de cada ítem no lo decide quien registra la venta: se toma del producto
+     * (se fijó al crearlo y no se puede cambiar). Al editar una venta, los productos que
+     * ya estaban en ella conservan el IVA con que se vendieron.
+     */
+    private function fijarIvaDeProductos(Request $request, ?Venta $venta = null): void
+    {
+        $ivaOriginal = $venta ? $venta->items->pluck('porcentaje_iva', 'idProducto')->all() : [];
+        $ivaProducto = Producto::whereIn('id', collect($request->items)->pluck('idProducto')->filter())
+            ->pluck('iva', 'id')->all();
+
+        $items = [];
+        foreach ($request->items as $k => $item) {
+            $id = $item['idProducto'] ?? null;
+            $item['porcentaje_iva'] = (float) ($ivaOriginal[$id] ?? $ivaProducto[$id] ?? 0);
+            $items[$k] = $item;
+        }
+        $request->merge(['items' => $items]);
+    }
+
     public function store(Request $request)
     {
         $this->soloOperativo();
         $this->validarDatosVenta($request);
+        $this->fijarIvaDeProductos($request);
 
         $ventaCreada = null;
 
@@ -582,6 +604,8 @@ class VentaController extends Controller
         }
 
         $this->validarDatosVenta($request);
+
+        $this->fijarIvaDeProductos($request, $venta);
 
         DB::transaction(function () use ($request, $venta) {
             foreach ($venta->items as $item) {

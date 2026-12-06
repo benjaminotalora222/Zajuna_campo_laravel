@@ -77,9 +77,9 @@ class OrdenPedidoService
             'stock_actual'        => $stockActual,
             'stock_minimo'        => $stockMinimo,
             'cantidad_solicitada' => $cantidad,
-            'estado'              => 'enviada',
+            'estado'              => 'generada', // pendiente de envío hasta que el correo salga
             'fecha_generacion'    => now(),
-            'fecha_envio'         => !empty($correoDestino) ? now() : null,
+            'fecha_envio'         => null,
             'correo_destino'      => $correoDestino ?: null,
             'observaciones'       => $observaciones ?: 'Reposición urgente por stock mínimo alcanzado.',
             'detalles'            => [[
@@ -95,15 +95,23 @@ class OrdenPedidoService
             'user_id'             => $userId ?: auth()->id(),
         ]);
 
-        // 2. Enviar Correo si el proveedor tiene correo registrado
-        if (!empty($correoDestino) && filter_var($correoDestino, FILTER_VALIDATE_EMAIL)) {
+        // 2. Enviar el correo. Solo si sale bien la orden queda "enviada" (HU ADM-008 / PROV-003)
+        $asunto = "Orden de Pedido #{$numeroOrden} - Reposición de {$producto->nombre}";
+        $fallo  = null;
+
+        if (empty($correoDestino) || !filter_var($correoDestino, FILTER_VALIDATE_EMAIL)) {
+            $fallo = empty($correoDestino)
+                ? "el proveedor {$proveedor->nombre} no tiene correo registrado"
+                : "el correo del proveedor {$proveedor->nombre} ({$correoDestino}) no es válido";
+        } else {
             try {
                 Mail::to($correoDestino)->send(new OrdenPedidoProveedorMail($orden, $proveedor, $producto, $observaciones));
+                $orden->update(['estado' => 'enviada', 'fecha_envio' => now()]);
 
                 NotificacionProveedor::create([
                     'orden_pedido_id' => $orden->id,
                     'proveedor_id'    => $proveedor->id,
-                    'asunto'          => "Orden de Pedido #{$numeroOrden} - Reposición de {$producto->nombre}",
+                    'asunto'          => $asunto,
                     'correo_destino'  => $correoDestino,
                     'mensaje'         => "Se envió orden de pedido por {$cantidad} unidades de {$producto->nombre}.",
                     'estado_envio'    => 'enviado',
@@ -111,19 +119,28 @@ class OrdenPedidoService
                 ]);
             } catch (\Throwable $e) {
                 Log::error("Error enviando correo de orden de pedido #{$numeroOrden} a {$correoDestino}: " . $e->getMessage());
-
-                NotificacionProveedor::create([
-                    'orden_pedido_id' => $orden->id,
-                    'proveedor_id'    => $proveedor->id,
-                    'asunto'          => "Orden de Pedido #{$numeroOrden} - Reposición de {$producto->nombre}",
-                    'correo_destino'  => $correoDestino,
-                    'mensaje'         => "Fallo al enviar correo: " . $e->getMessage(),
-                    'estado_envio'    => 'fallido',
-                    'fecha_envio'     => now(),
-                ]);
+                $fallo = "no se pudo enviar el correo a {$correoDestino}";
             }
-        } else {
-            Log::info("Orden de pedido #{$numeroOrden} creada sin correo para el proveedor {$proveedor->nombre}.");
+        }
+
+        if ($fallo) {
+            // Se registra el fallo y se avisa al administrador; la orden queda pendiente de envío
+            NotificacionProveedor::create([
+                'orden_pedido_id' => $orden->id,
+                'proveedor_id'    => $proveedor->id,
+                'asunto'          => $asunto,
+                'correo_destino'  => $correoDestino ?: null,
+                'mensaje'         => 'Fallo en el envío: ' . $fallo . '.',
+                'estado_envio'    => 'fallido',
+                'fecha_envio'     => now(),
+            ]);
+            Alerta::create([
+                'tipo'            => 'envio_fallido',
+                'mensaje'         => "✉️ La orden de pedido #{$numeroOrden} quedó pendiente de envío: {$fallo}. Revisa el correo del proveedor y reenvíala desde Órdenes de pedido.",
+                'fechaGeneracion' => now(),
+                'leida'           => false,
+                'idProducto'      => $producto->id,
+            ]);
         }
 
         // 3. Registrar Alerta en el sistema
@@ -139,7 +156,10 @@ class OrdenPedidoService
         LogAuditoria::registrar(
             'Inventario',
             'Orden de Pedido',
-            "Se generó y envió orden de pedido #{$numeroOrden} ({$cantidad} uds) al proveedor {$proveedor->nombre} ({$correoDestino}) por stock mínimo del producto {$producto->nombre}."
+            $fallo
+                ? "Se generó la orden de pedido #{$numeroOrden} ({$cantidad} uds) para {$proveedor->nombre}, pero quedó pendiente de envío: {$fallo}."
+                : "Se generó y envió la orden de pedido #{$numeroOrden} ({$cantidad} uds) al proveedor {$proveedor->nombre} ({$correoDestino}) por stock mínimo del producto {$producto->nombre}.",
+            $fallo ? 'fallido' : 'exitoso'
         );
 
         return $orden;

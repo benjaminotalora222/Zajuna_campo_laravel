@@ -28,6 +28,87 @@ class Tarea extends Model
         return $this->belongsTo(ProyectoInvestigacion::class, 'proyecto_id');
     }
 
+    /** Responsables registrados por nombre (varios por tarea). */
+    public function responsables()
+    {
+        return $this->hasMany(TareaResponsable::class, 'tarea_id')->orderBy('id');
+    }
+
+    /** Registra varios responsables por nombre (sin repetir, sin vacíos). */
+    public function agregarResponsables(array $nombres): void
+    {
+        $existentes = $this->responsables()->pluck('nombre')->map(fn ($n) => mb_strtolower($n))->all();
+        foreach ($nombres as $n) {
+            $n = ProyectoResponsable::limpiar(['nombre' => (string) $n])['nombre'];
+            if ($n === '' || in_array(mb_strtolower($n), $existentes, true)) continue;
+            $this->responsables()->create(['nombre' => $n]);
+            $existentes[] = mb_strtolower($n);
+        }
+    }
+
+    /** Lista de pendientes de la tarea (checklist tipo Trello). */
+    public function items()
+    {
+        return $this->hasMany(TareaItem::class, 'tarea_id')->orderBy('orden')->orderBy('id');
+    }
+
+    /**
+     * Si la tarea tiene lista de pendientes, su estado depende de ella:
+     * ninguno hecho → por iniciar · algunos → en progreso · todos → completada.
+     */
+    public function recalcularEstadoDesdeItems(): void
+    {
+        $total = $this->items()->count();
+        if ($total === 0) {
+            return;
+        }
+        $hechos = $this->items()->where('completado', true)->count();
+        $this->update(['estado' => match (true) {
+            $hechos === 0      => 'por_iniciar',
+            $hechos === $total => 'completada',
+            default            => 'en_progreso',
+        }]);
+    }
+
+    /**
+     * Mover la tarjeta de columna (arrastrar). Si tiene lista de pendientes:
+     * a "Completadas" marca todo como hecho; a "Por iniciar" desmarca todo;
+     * a "En progreso" no se puede (depende de cuántos ítems estén hechos).
+     * Devuelve un mensaje de error o null si se movió.
+     */
+    public function moverAEstado(string $estado): ?string
+    {
+        if (!$this->items()->exists()) {
+            $this->update(['estado' => $estado]);
+            return null;
+        }
+
+        if ($estado === 'en_progreso') {
+            return 'Esta tarea tiene lista de pendientes: pasa a "En progreso" sola cuando marques alguno de sus ítems.';
+        }
+
+        $hecho = $estado === 'completada';
+        $this->items()->where('completado', !$hecho)->update([
+            'completado'     => $hecho,
+            'completado_at'  => $hecho ? now() : null,
+            'completado_por' => $hecho ? auth()->id() : null,
+        ]);
+        $this->recalcularEstadoDesdeItems();
+        return null;
+    }
+
+    /** Crea varios ítems al final de la lista (ignora líneas vacías). */
+    public function agregarItems(array $textos): void
+    {
+        $orden = (int) $this->items()->max('orden');
+        foreach ($textos as $t) {
+            $t = trim(preg_replace('/\s+/u', ' ', (string) $t));
+            if ($t !== '') {
+                $this->items()->create(['texto' => mb_substr($t, 0, 255), 'orden' => ++$orden]);
+            }
+        }
+    }
+
     /**
      * Determina si la tarea está vencida (fecha de entrega anterior a hoy y no completada).
      */

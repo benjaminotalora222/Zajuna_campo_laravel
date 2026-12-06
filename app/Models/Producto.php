@@ -90,6 +90,63 @@ class Producto extends Model
             ->first();
     }
 
+    // ── Tiempo de permanencia en inventario (HU OPE-011) ──────
+
+    /**
+     * Agrega a la consulta la fecha de ingreso del lote más antiguo que todavía tiene unidades.
+     * Con $ordenar = true deja primero los productos que llevan más tiempo guardados.
+     */
+    public function scopeConPermanencia($query, bool $ordenar = false)
+    {
+        if (empty($query->getQuery()->columns)) {
+            $query->select('producto.*');
+        }
+        $query->addSelect(['fecha_ingreso_antigua' => Lote::query()
+            ->selectRaw('MIN(COALESCE(fecha_entrada, DATE(created_at)))')
+            ->whereColumn('lotes.producto_id', 'producto.id')
+            ->where('cantidad_disponible', '>', 0)]);
+
+        if ($ordenar) {
+            $query->orderByRaw('fecha_ingreso_antigua IS NULL')->orderBy('fecha_ingreso_antigua')->orderBy('producto.nombre');
+        }
+        return $query;
+    }
+
+    /**
+     * Días que lleva en inventario la unidad más antigua del producto (null si no hay existencias).
+     * Devuelve ['dias' => int, 'desde' => Carbon, 'texto' => string, 'nivel' => reciente|medio|alto].
+     */
+    public function getPermanenciaAttribute(): ?array
+    {
+        $fecha = $this->attributes['fecha_ingreso_antigua'] ?? null;
+        if ($fecha === null && !array_key_exists('fecha_ingreso_antigua', $this->attributes)) {
+            $lote = $this->lotes()->where('cantidad_disponible', '>', 0)
+                ->orderByRaw('COALESCE(fecha_entrada, DATE(created_at))')->first();
+            $fecha = $lote ? ($lote->fecha_entrada ?? $lote->created_at) : null;
+        }
+        if (!$fecha) return null;
+
+        $desde = \Illuminate\Support\Carbon::parse($fecha)->startOfDay();
+        $dias  = max(0, (int) $desde->diffInDays(today()));
+
+        return [
+            'dias'  => $dias,
+            'desde' => $desde,
+            'texto' => self::textoDias($dias),
+            'nivel' => $dias >= 60 ? 'alto' : ($dias >= 30 ? 'medio' : 'reciente'),
+        ];
+    }
+
+    /** "Hoy", "1 día", "45 días", "3 meses y 5 días"... */
+    public static function textoDias(int $dias): string
+    {
+        if ($dias === 0) return 'Ingresó hoy';
+        if ($dias < 60) return $dias === 1 ? '1 día' : "{$dias} días";
+        $meses = intdiv($dias, 30);
+        $resto = $dias % 30;
+        return "{$meses} meses" . ($resto ? ' y ' . ($resto === 1 ? '1 día' : "{$resto} días") : '');
+    }
+
     // ── Estado de stock ───────────────────────────────────────
 
     public function getStockEstadoAttribute(): string

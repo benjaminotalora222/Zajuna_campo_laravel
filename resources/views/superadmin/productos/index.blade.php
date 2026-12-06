@@ -3,6 +3,8 @@
 <x-superadmin-layout :title="$title">
 <div class="px-8 py-8 max-w-screen-xl mx-auto" style="color:#1c2b16;">
 
+    @include('superadmin.productos._pestanas')
+
     {{-- ENCABEZADO --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
         <div>
@@ -380,15 +382,21 @@
 
                 {{-- Tarifa IVA Sugerida --}}
                 <div>
-                    <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">IVA sugerido (%)</label>
-                    <select name="iva" id="inputIva"
-                            class="w-full px-4 py-3 rounded-xl border text-sm outline-none"
+                    <label class="flex items-center gap-1.5 text-sm font-semibold mb-1.5" style="color:#1c2b16;">
+                        IVA (%) <span id="ivaRequerido" style="color:#ef4444;">*</span>
+                        <svg id="ivaCandado" class="w-3.5 h-3.5 hidden" style="color:#9a9a8a;" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                        </svg>
+                    </label>
+                    <select name="iva" id="inputIva" required
+                            class="w-full px-4 py-3 rounded-xl border text-sm outline-none disabled:cursor-not-allowed disabled:text-gray-500"
                             style="border-color:#e7e0cc; background:#fafafa;">
-                        <option value="0">0% (Sin IVA / Exento)</option>
-                        <option value="5">5%</option>
-                        <option value="19">19% (Tarifa General)</option>
+                        <option value="" disabled selected>Selecciona el IVA...</option>
+                        @foreach(\App\Models\TarifaIva::vigentesEn(today())->orderBy('porcentaje')->get() as $tarifaIva)
+                            <option value="{{ (float) $tarifaIva->porcentaje }}">{{ (float) $tarifaIva->porcentaje }}% ({{ $tarifaIva->nombre }})</option>
+                        @endforeach
                     </select>
-                    <p class="text-[11px] mt-1" style="color:#9a9a8a;">Tarifa por defecto en el formulario de venta.</p>
+                    <p id="ivaAyuda" class="text-[11px] mt-1" style="color:#9a9a8a;">Se define al crear el producto y después no se puede cambiar.</p>
                 </div>
 
                 {{-- Stock mínimo (alertas) — el stock real viene de lotes/movimientos --}}
@@ -402,18 +410,6 @@
                            onfocus="this.style.borderColor='#39a900';this.style.boxShadow='0 0 0 3px rgba(57,169,0,0.1)'"
                            onblur="this.style.borderColor='#e7e0cc';this.style.boxShadow='none'">
                     <p class="text-[11px] mt-1" style="color:#9a9a8a;">Solo números enteros (unidades de alerta, máx. 9.999.999).</p>
-                </div>
-
-                <div id="cantidadInicialField" class="col-span-2 sm:col-span-1">
-                    <label id="cantidadInicialLabel" class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Cantidad inicial</label>
-                    <input type="number" name="cantidad_inicial" id="inputCantidadInicial" value="0" min="0" max="9999999" step="1" required disabled
-                           onkeydown="if(['e','E','+','-','.'].includes(event.key)) event.preventDefault();"
-                           oninput="this.value = this.value.replace(/\D/g, ''); if(parseInt(this.value) > 9999999) this.value = '9999999';"
-                           class="w-full px-4 py-3 rounded-xl border text-sm outline-none"
-                           style="border-color:#e7e0cc; background:#fafafa;"
-                           onfocus="this.style.borderColor='#39a900';this.style.boxShadow='0 0 0 3px rgba(57,169,0,0.1)'"
-                           onblur="this.style.borderColor='#e7e0cc';this.style.boxShadow='none'">
-                    <p id="cantidadInicialAyuda" class="text-[11px] mt-1" style="color:#9a9a8a;">Usa 0 si aún no ingresan productos; una cantidad mayor registra la entrada inicial.</p>
                 </div>
 
                 {{-- Categoría con Autocomplete --}}
@@ -1131,15 +1127,11 @@ function abrirModalCrear() {
     document.getElementById('inputPrecio').value = '';
     document.getElementById('inputUnidad').value = 'kg';
     document.getElementById('inputStockMinimo').value = '';
-    document.getElementById('inputCantidadInicial').value = '0';
-    document.getElementById('inputCantidadInicial').name = 'cantidad_inicial';
-    document.getElementById('inputCantidadInicial').disabled = false;
-    document.getElementById('cantidadInicialLabel').textContent = 'Cantidad inicial';
-    document.getElementById('cantidadInicialAyuda').textContent = 'Usa 0 si aún no ingresan productos; una cantidad mayor registra la entrada inicial.';
-    document.getElementById('cantidadInicialField').classList.remove('hidden');
     document.getElementById('inputCodigoBarras').value = '';
     document.getElementById('inputDiasPerecedero').value = '';
-    document.getElementById('inputIva').value = '0';
+    document.getElementById('inputIva').querySelectorAll('option[data-no-vigente]').forEach(o => o.remove());
+    document.getElementById('inputIva').value = '';
+    bloquearIva(false);
     document.getElementById('inputActivo').checked = true;
     document.getElementById('inputProveedorId').value = '';
     document.getElementById('inputProveedorNombre').value = '';
@@ -1150,12 +1142,6 @@ function abrirModalCrear() {
 function abrirModalEditar(p) {
     limpiarErrorModal();
     document.getElementById('modalFormTitle').textContent = 'Editar Producto';
-    document.getElementById('inputCantidadInicial').name = 'cantidad_ingresar';
-    document.getElementById('inputCantidadInicial').value = '0';
-    document.getElementById('inputCantidadInicial').disabled = false;
-    document.getElementById('cantidadInicialLabel').textContent = 'Cantidad a ingresar';
-    document.getElementById('cantidadInicialAyuda').textContent = '0 conserva el stock actual; una cantidad mayor se suma como una nueva entrada.';
-    document.getElementById('cantidadInicialField').classList.remove('hidden');
 
     const bannerEdit = document.getElementById('bannerModoEdicion');
     if (bannerEdit) {
@@ -1186,8 +1172,17 @@ function abrirModalEditar(p) {
     document.getElementById('inputStockMinimo').value    = p.stockMinimo !== null ? p.stockMinimo : '';
     document.getElementById('inputCodigoBarras').value   = p.codigoBarras || '';
     document.getElementById('inputDiasPerecedero').value = p.diasPerecederoMax !== null ? p.diasPerecederoMax : '';
-    const ivaVal = p.iva !== null && p.iva !== undefined ? Math.round(p.iva) : 0;
-    document.getElementById('inputIva').value            = [0, 5, 19].includes(ivaVal) ? String(ivaVal) : '0';
+    const ivaVal = p.iva !== null && p.iva !== undefined ? parseFloat(p.iva) : 0;
+    const ivaSelect = document.getElementById('inputIva');
+    ivaSelect.querySelectorAll('option[data-no-vigente]').forEach(o => o.remove());
+    if (![...ivaSelect.options].some(o => o.value !== '' && parseFloat(o.value) === ivaVal)) {
+        // Tarifa ya no vigente: se muestra para conservarla, pero no se ofrece a otros productos
+        const opt = new Option(`${ivaVal}%`, String(ivaVal));
+        opt.dataset.noVigente = '1';
+        ivaSelect.add(opt);
+    }
+    ivaSelect.value = [...ivaSelect.options].find(o => o.value !== '' && parseFloat(o.value) === ivaVal).value;
+    bloquearIva(true);
     document.getElementById('inputActivo').checked       = p.activo == 1 || p.activo === true;
     document.getElementById('inputCategoria').value      = p.categoria || '';
     const categoriaProducto = categoriasModulo.find(c => c.id == p.categoria_id) || categoriasModulo.find(c => c.nombre === p.categoria);
@@ -1209,6 +1204,19 @@ function abrirModalEditar(p) {
     abrirModal('modalForm');
 }
 
+/** El IVA se elige al crear el producto; al editar queda bloqueado. */
+function bloquearIva(bloquear) {
+    const sel = document.getElementById('inputIva');
+    sel.disabled = bloquear;
+    sel.required = !bloquear;
+    sel.style.background = bloquear ? '#f3f0e8' : '#fafafa';
+    document.getElementById('ivaCandado').classList.toggle('hidden', !bloquear);
+    document.getElementById('ivaRequerido').classList.toggle('hidden', bloquear);
+    document.getElementById('ivaAyuda').textContent = bloquear
+        ? 'El IVA se definió al crear el producto y no se puede editar.'
+        : 'Se define al crear el producto y después no se puede cambiar.';
+}
+
 function abrirModalEliminar(id, nombre) {
     document.getElementById('eliminarNombre').textContent = nombre;
     document.getElementById('formEliminar').action = '/superadmin/productos/' + id;
@@ -1223,10 +1231,9 @@ function abrirModalEliminar(id, nombre) {
         document.getElementById('inputPrecio').value = @json(old('precio', ''));
         document.getElementById('inputUnidad').value = @json(old('unidad', 'kg'));
         document.getElementById('inputStockMinimo').value = @json(old('stockMinimo', ''));
-        document.getElementById('inputCantidadInicial').value = @json(old('cantidad_inicial', '0'));
         document.getElementById('inputCodigoBarras').value = @json(old('codigoBarras', ''));
         document.getElementById('inputDiasPerecedero').value = @json(old('diasPerecederoMax', ''));
-        document.getElementById('inputIva').value = @json(old('iva', '0'));
+        document.getElementById('inputIva').value = @json(old('iva', ''));
         document.getElementById('inputCategoria').value = @json(old('categoria', ''));
         document.getElementById('inputCategoriaId').value = @json(old('categoria_id', ''));
         const oldPrvId = @json(old('proveedor_id', ''));

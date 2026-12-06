@@ -33,5 +33,6 @@
             </main>
         </div>
         @include('partials.name-field-guards')
-    </body>
+    @include('partials.confirmar-salida')
+</body>
 </html>

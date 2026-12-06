@@ -223,6 +223,13 @@ $catColors = ['#fdc300','#71277a','#39a900','#ef4444','#3b82f6','#f97316','#8b5c
         </div>
     </div>
 
+    @if($totalOrdenes == 0)
+    <div class="flex items-center gap-3 px-4 py-3 rounded-xl mb-6 text-sm font-semibold" style="background:#fffbeb; border:1px solid #fde68a; color:#92400e;">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+        No hay datos disponibles para la consulta: no se registraron ventas{{ $proveedorActual ? ' de ' . $proveedorActual->nombre : '' }} en {{ $periodoTexto }}.
+    </div>
+    @endif
+
     {{-- KPIS PRINCIPALES --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         

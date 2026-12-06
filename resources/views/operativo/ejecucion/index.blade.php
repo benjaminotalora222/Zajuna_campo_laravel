@@ -239,6 +239,7 @@
                 <div class="bg-white rounded-xl p-4 shadow-sm border border-gray-100 cursor-grab hover:shadow-md transition group select-none relative {{ $tarea->es_vencida ? 'border-l-4 border-l-red-500' : ($tarea->es_proxima_vencer ? 'border-l-4 border-l-amber-500' : '') }}"
                      draggable="true"
                      data-id="{{ $tarea->id }}"
+                     data-items="{{ $tarea->items->count() }}"
                      ondragstart="onDragStart(event, {{ $tarea->id }})"
                      ondragend="onDragEnd(event)"
                      onclick="cargarTarea({{ $tarea->id }})">
@@ -273,9 +274,13 @@
                         <div class="flex items-center gap-1.5">
                             <div class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0"
                                  style="background:#71277a;">
-                                {{ strtoupper(substr($tarea->responsable->name ?? '?', 0, 1)) }}
+                                @php $nombreResp = $tarea->responsables->first()?->nombre ?? $tarea->responsable->name ?? null; @endphp
+                                {{ strtoupper(mb_substr($nombreResp ?? '?', 0, 1)) }}
                             </div>
-                            <span class="truncate max-w-[90px]">{{ $tarea->responsable->name ?? '—' }}</span>
+                            <span class="truncate max-w-[90px]" title="{{ $tarea->responsables->pluck('nombre')->join(', ') }}">{{ $nombreResp ?? '—' }}</span>
+                            @if($tarea->responsables->count() > 1)
+                                <span class="text-[10px] font-bold px-1.5 rounded-full bg-purple-50 text-purple-700" title="{{ $tarea->responsables->pluck('nombre')->join(', ') }}">+{{ $tarea->responsables->count() - 1 }}</span>
+                            @endif
                         </div>
                         @if($tarea->fecha_entrega)
                         <div class="flex items-center gap-1 {{ $tarea->es_vencida ? 'text-red-600 font-bold' : ($tarea->es_proxima_vencer ? 'text-amber-600 font-bold' : '') }}">
@@ -293,19 +298,24 @@
                               style="background:{{ $pc['bg'] }}; color:{{ $pc['color'] }};">
                             {{ $pc['label'] }}
                         </span>
-                        @if($estado === 'completada')
-                        <div class="flex items-center gap-1">
-                            <div class="w-full h-1.5 rounded-full bg-gray-100 overflow-hidden w-16">
-                                <div class="h-full rounded-full" style="width:100%; background:#39a900;"></div>
+                        @php
+                            $totalItems = $tarea->items->count();
+                            $hechosItems = $tarea->items->where('completado', true)->count();
+                            $pctItems = $totalItems ? (int) round($hechosItems * 100 / $totalItems) : ($estado === 'completada' ? 100 : null);
+                            $colorItems = $estado === 'completada' ? '#39a900' : ($estado === 'en_progreso' ? '#fdc300' : '#c4b5fd');
+                        @endphp
+                        @if($pctItems !== null)
+                        <div class="flex items-center gap-1.5" title="{{ $totalItems ? "$hechosItems de $totalItems pendientes hechos" : 'Completada' }}">
+                            @if($totalItems)
+                            <span class="inline-flex items-center gap-0.5 text-[11px] font-bold" style="color:{{ $estado === 'completada' ? '#166534' : '#5a5a4f' }};">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg>
+                                {{ $hechosItems }}/{{ $totalItems }}
+                            </span>
+                            @endif
+                            <div class="w-14 h-1.5 rounded-full bg-gray-100 overflow-hidden">
+                                <div class="h-full rounded-full" style="width:{{ $pctItems }}%; background:{{ $colorItems }};"></div>
                             </div>
-                            <span class="text-[11px] font-bold" style="color:#39a900;">100%</span>
-                        </div>
-                        @elseif($estado === 'en_progreso')
-                        <div class="flex items-center gap-1">
-                            <div class="w-16 h-1.5 rounded-full bg-gray-100 overflow-hidden">
-                                <div class="h-full rounded-full" style="width:50%; background:#fdc300;"></div>
-                            </div>
-                            <span class="text-[11px] font-bold" style="color:#d97706;">50%</span>
+                            <span class="text-[11px] font-bold" style="color:{{ $estado === 'completada' ? '#39a900' : '#d97706' }};">{{ $pctItems }}%</span>
                         </div>
                         @endif
                     </div>
@@ -335,7 +345,7 @@
 
 {{-- ══ MODAL CREAR / EDITAR ══════════════════════════════════ --}}
 <div id="modalForm" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background:rgba(0,0,0,0.5);">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[95vh] overflow-y-auto" onclick="event.stopPropagation()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[95vh] overflow-y-auto" onclick="event.stopPropagation()">
         <div class="flex items-center justify-between px-7 py-5 border-b sticky top-0 bg-white z-10" style="border-color:#f3f0e8;">
             <h2 id="modalTitle" class="text-lg font-extrabold" style="color:#1c2b16;">Nueva Tarea</h2>
             <button onclick="cerrarModal()" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-gray-100" style="color:#9a9a8a;">
@@ -363,6 +373,53 @@
                           style="border-color:#e7e0cc; background:#fafafa;"></textarea>
             </div>
 
+            {{-- Responsables (solo nombre, varios) --}}
+            <div class="rounded-2xl border p-4" style="border-color:#e7e0cc;">
+                <div class="flex items-center gap-2 mb-2">
+                    <svg class="w-4 h-4" style="color:#71277a;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    <span class="text-sm font-extrabold" style="color:#1c2b16;">Responsables <span style="color:#ef4444;">*</span></span>
+                    <span id="respTareaContador" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700">0</span>
+                </div>
+                <div id="respTareaLista" class="flex flex-wrap gap-2 mb-3"></div>
+                <div class="flex gap-2">
+                    <input type="text" id="inpRespTarea" list="dlNombresResponsables" maxlength="150" placeholder="Nombre del responsable (Enter para agregar)"
+                           onkeydown="if(event.key === 'Enter'){ event.preventDefault(); agregarResponsableTarea(); }"
+                           oninput="this.value = this.value.replace(/^[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ]+/, '').replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s\-\.']/g, '')"
+                           class="flex-1 px-3 py-2 rounded-xl border text-sm outline-none bg-white" style="border-color:#e7e0cc;">
+                    <button type="button" onclick="agregarResponsableTarea()" id="btnAgregarResp"
+                            class="px-3.5 rounded-xl text-sm font-bold text-purple-700 border border-purple-200 bg-purple-50 hover:bg-purple-100 shrink-0">+ Registrar</button>
+                </div>
+                <datalist id="dlNombresResponsables">
+                    @foreach($nombresResponsables as $nr)<option value="{{ $nr }}"></option>@endforeach
+                </datalist>
+                <p class="text-[11px] mt-2" style="color:#9a9a8a;">Escribe el nombre; mientras escribes te sugiere los responsables ya registrados.</p>
+            </div>
+
+            {{-- Lista de pendientes (tipo Trello) --}}
+            <div class="rounded-2xl border p-4" style="border-color:#e9d5ff; background:#fdfaff;">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2">
+                        <svg class="w-4 h-4" style="color:#71277a;" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg>
+                        <span class="text-sm font-extrabold" style="color:#1c2b16;">Lista de pendientes</span>
+                    </div>
+                    <span id="listaContador" class="text-xs font-bold" style="color:#71277a;"></span>
+                </div>
+                <div id="listaBarraWrap" class="hidden mb-3">
+                    <div class="w-full h-2 rounded-full overflow-hidden" style="background:#ede9fe;">
+                        <div id="listaBarra" class="h-full rounded-full transition-all duration-300" style="width:0%; background:#39a900;"></div>
+                    </div>
+                </div>
+                <ul id="listaItems" class="space-y-1 mb-3"></ul>
+                <div class="flex gap-2">
+                    <textarea id="inpNuevoItem" rows="1" placeholder="Agregar pendiente… (Enter para agregar; pega varias líneas para agregar varios)"
+                              onkeydown="if(event.key === 'Enter' && !event.shiftKey){ event.preventDefault(); agregarItemLista(); }"
+                              class="flex-1 px-3 py-2 rounded-xl border text-sm outline-none resize-none bg-white" style="border-color:#e7e0cc;"></textarea>
+                    <button type="button" onclick="agregarItemLista()" id="btnAgregarItem"
+                            class="px-3.5 rounded-xl text-sm font-bold text-purple-700 border border-purple-200 bg-purple-50 hover:bg-purple-100 shrink-0">+ Agregar</button>
+                </div>
+                <p class="text-[11px] mt-2" style="color:#9a9a8a;">Al marcar los pendientes la tarea cambia de estado sola: ninguno → <b>Por iniciar</b> · algunos → <b>En progreso</b> · todos → <b>Completada</b>.</p>
+            </div>
+
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Proyecto</label>
@@ -374,7 +431,7 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Responsable</label>
+                    <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Usuario a cargo</label>
                     <select id="inpResponsable" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
                         <option value="">Sin asignar</option>
                         @foreach($usuarios as $u)
@@ -397,7 +454,7 @@
                     </select>
                 </div>
                 <div class="col-span-2">
-                    <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Estado</label>
+                    <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Estado <span id="estadoAutoNota" class="hidden text-xs font-normal" style="color:#71277a;">· automático según la lista de pendientes</span></label>
                     <select id="inpEstado" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
                         <option value="por_iniciar">Por iniciar</option>
                         <option value="en_progreso">En progreso</option>
@@ -484,8 +541,12 @@ async function onDrop(event, nuevoEstado) {
         body: JSON.stringify({ estado: nuevoEstado }),
     });
 
-    const data = await res.json();
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
     if (!data.ok) {
+        avisoTablero(data.message || 'No se pudo mover la tarea.');
+        setTimeout(() => location.reload(), 2500);
+    } else if ((data.estado && data.estado !== nuevoEstado) || parseInt(card.dataset.items || 0) > 0) {
         location.reload();
     } else {
         document.querySelectorAll('.kanban-col').forEach(c => {
@@ -499,6 +560,191 @@ async function onDrop(event, nuevoEstado) {
     draggingId = null;
 }
 
+// ── Lista de pendientes (tipo Trello) ──────────────────────────
+let itemsNuevos = [];      // al crear: se guardan con la tarea
+let itemsTarea  = [];      // al editar: vienen del servidor
+let listaCambio = false;   // si cambió algo, se recarga el tablero al cerrar
+
+function escT(t) {
+    return String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function pintarLista() {
+    const editando = !!tareaActualId;
+    const items = editando ? itemsTarea : itemsNuevos.map((texto, i) => ({ id: i, texto, completado: false }));
+    const total = items.length;
+    const hechos = items.filter(it => it.completado).length;
+    const pct = total ? Math.round(hechos * 100 / total) : 0;
+
+    document.getElementById('listaContador').textContent = total ? `${hechos}/${total} · ${pct}%` : '';
+    document.getElementById('listaBarraWrap').classList.toggle('hidden', !total);
+    document.getElementById('listaBarra').style.width = pct + '%';
+    document.getElementById('listaItems').innerHTML = items.map(it => `
+        <li class="group flex items-start gap-2.5 px-2 py-1.5 rounded-lg hover:bg-white transition">
+            <input type="checkbox" ${it.completado ? 'checked' : ''} ${editando ? '' : 'disabled title="Guarda la tarea para poder marcarlo"'}
+                   onchange="toggleItem(${it.id}, this)"
+                   class="mt-0.5 w-4 h-4 rounded cursor-pointer shrink-0" style="accent-color:#39a900;">
+            <span class="flex-1 text-sm leading-snug ${it.completado ? 'line-through' : ''}" style="color:${it.completado ? '#9a9a8a' : '#1c2b16'};">${escT(it.texto)}</span>
+            <button type="button" onclick="quitarItem(${it.id})" title="Quitar"
+                    class="opacity-0 group-hover:opacity-100 w-6 h-6 inline-flex items-center justify-center rounded-md hover:bg-red-50 shrink-0" style="color:#ef4444;">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+        </li>`).join('') || '<li class="text-xs px-2 py-1" style="color:#9a9a8a;">Sin pendientes. Agrega los pasos que hay que hacer para cumplir esta tarea.</li>';
+
+    // Con lista de pendientes, el estado es automático
+    const auto = total > 0;
+    const sel = document.getElementById('inpEstado');
+    sel.disabled = auto;
+    sel.classList.toggle('opacity-60', auto);
+    document.getElementById('estadoAutoNota').classList.toggle('hidden', !auto);
+    if (auto) sel.value = !hechos ? 'por_iniciar' : (hechos === total ? 'completada' : 'en_progreso');
+}
+
+async function llamarLista(url, method, body = null) {
+    const al = document.getElementById('modalAlerta');
+    al.classList.add('hidden');
+    const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': R.csrf, 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+        body: body ? JSON.stringify(body) : null,
+    });
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok || !data.ok) {
+        al.textContent = data.message || (data.errors ? Object.values(data.errors).flat().join(' ') : 'No se pudo actualizar la lista.');
+        al.classList.remove('hidden');
+        return null;
+    }
+    itemsTarea = data.items;
+    listaCambio = true;
+    pintarLista();
+    return data;
+}
+
+async function agregarItemLista() {
+    const inp = document.getElementById('inpNuevoItem');
+    const texto = inp.value.trim();
+    if (!texto) { inp.focus(); return; }
+    if (!tareaActualId) {
+        texto.split(/\r?\n/).map(t => t.trim()).filter(Boolean).forEach(t => itemsNuevos.push(t));
+        inp.value = '';
+        pintarLista();
+        inp.focus();
+        return;
+    }
+    const btn = document.getElementById('btnAgregarItem');
+    btn.disabled = true;
+    const data = await llamarLista(R.base + tareaActualId + '/items', 'POST', { texto });
+    btn.disabled = false;
+    if (data) { inp.value = ''; inp.focus(); }
+}
+
+async function toggleItem(id, checkbox) {
+    if (!tareaActualId) return;
+    checkbox.disabled = true;
+    const data = await llamarLista(`${R.base}${tareaActualId}/items/${id}`, 'PATCH');
+    if (!data) { checkbox.checked = !checkbox.checked; checkbox.disabled = false; return; }
+    if (data.cambio_estado) {
+        const nombres = { por_iniciar: 'Por iniciar', en_progreso: 'En progreso', completada: 'Completada' };
+        avisoTablero(`La tarea pasó a "${nombres[data.estado]}".`, data.estado === 'completada');
+    }
+}
+
+async function quitarItem(id) {
+    if (!tareaActualId) {
+        itemsNuevos.splice(id, 1);
+        pintarLista();
+        return;
+    }
+    await llamarLista(`${R.base}${tareaActualId}/items/${id}`, 'DELETE');
+}
+
+/** Aviso corto abajo a la derecha. */
+function avisoTablero(msg, exito = false) {
+    let el = document.getElementById('avisoTablero');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'avisoTablero';
+        el.className = 'fixed bottom-6 right-6 z-[80] max-w-sm px-4 py-3 rounded-xl shadow-lg text-sm font-semibold transition-opacity duration-300';
+        document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.style.cssText = exito ? 'background:#f0fdf4; color:#166534; border:1px solid #bbf7d0;' : 'background:#fffbeb; color:#92400e; border:1px solid #fde68a;';
+    el.style.opacity = '1';
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.style.opacity = '0'; }, 3500);
+}
+
+// ── Responsables de la tarea (solo nombre) ──────────────────────
+let respNuevos = [];   // al crear
+let respTarea  = [];   // al editar (vienen del servidor)
+
+function pintarResponsablesTarea() {
+    const editando = !!tareaActualId;
+    const lista = editando ? respTarea : respNuevos.map((nombre, i) => ({ id: i, nombre }));
+    document.getElementById('respTareaContador').textContent = lista.length;
+    document.getElementById('respTareaLista').innerHTML = lista.map(r => `
+        <span class="inline-flex items-center gap-1.5 pl-3 pr-1 py-1 rounded-full text-sm font-semibold border" style="border-color:#e9d5ff; background:#faf5ff; color:#1c2b16;">
+            ${escT(r.nombre)}
+            <button type="button" onclick="quitarResponsableTarea(${r.id})" title="Quitar responsable"
+                    class="w-6 h-6 inline-flex items-center justify-center rounded-full hover:bg-red-100" style="color:#ef4444;">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+        </span>`).join('') || '<span class="text-xs" style="color:#9a9a8a;">Sin responsables registrados.</span>';
+}
+
+function errorModal(msg) {
+    const al = document.getElementById('modalAlerta');
+    al.textContent = msg;
+    al.classList.remove('hidden');
+}
+
+async function agregarResponsableTarea() {
+    const inp = document.getElementById('inpRespTarea');
+    const nombre = inp.value.trim().replace(/\s+/g, ' ');
+    document.getElementById('modalAlerta').classList.add('hidden');
+    if (nombre.length < 3) { errorModal('El nombre del responsable debe tener al menos 3 caracteres.'); inp.focus(); return; }
+    const actuales = (tareaActualId ? respTarea.map(r => r.nombre) : respNuevos).map(n => n.toLowerCase());
+    if (actuales.includes(nombre.toLowerCase())) { errorModal(`${nombre} ya es responsable de esta tarea.`); inp.focus(); return; }
+
+    if (!tareaActualId) {
+        respNuevos.push(nombre);
+        inp.value = '';
+        pintarResponsablesTarea();
+        inp.focus();
+        return;
+    }
+    const btn = document.getElementById('btnAgregarResp');
+    btn.disabled = true;
+    const data = await llamarResponsables(R.base + tareaActualId + '/responsables', 'POST', { nombre });
+    btn.disabled = false;
+    if (data) { inp.value = ''; inp.focus(); }
+}
+
+async function quitarResponsableTarea(id) {
+    if (!tareaActualId) {
+        respNuevos.splice(id, 1);
+        pintarResponsablesTarea();
+        return;
+    }
+    await llamarResponsables(`${R.base}${tareaActualId}/responsables/${id}`, 'DELETE');
+}
+
+async function llamarResponsables(url, method, body = null) {
+    const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': R.csrf, 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+        body: body ? JSON.stringify(body) : null,
+    });
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok || !data.ok) { errorModal(data.message || 'No se pudo actualizar los responsables.'); return null; }
+    respTarea = data.responsables;
+    listaCambio = true;
+    pintarResponsablesTarea();
+    return data;
+}
+
 function abrirModal() {
     document.getElementById('modalForm').classList.remove('hidden');
     document.getElementById('modalForm').classList.add('flex');
@@ -509,6 +755,7 @@ function cerrarModal() {
     document.getElementById('modalForm').classList.remove('flex');
     document.body.style.overflow = '';
     tareaActualId = null;
+    if (listaCambio) location.reload();
 }
 document.getElementById('modalForm').addEventListener('click', function(e) {
     if (e.target === this) cerrarModal();
@@ -524,6 +771,15 @@ function limpiar() {
     document.getElementById('inpEstado').value      = 'por_iniciar';
     document.getElementById('modalAlerta').classList.add('hidden');
     document.getElementById('btnEliminar').classList.add('hidden');
+    document.getElementById('inpNuevoItem').value = '';
+    itemsNuevos = [];
+    itemsTarea = [];
+    listaCambio = false;
+    pintarLista();
+    document.getElementById('inpRespTarea').value = '';
+    respNuevos = [];
+    respTarea = [];
+    pintarResponsablesTarea();
 }
 
 function abrirModalCrear() {
@@ -556,10 +812,21 @@ async function cargarTarea(id) {
     document.getElementById('inpPrioridad').value          = t.prioridad || 'media';
     document.getElementById('inpEstado').value             = t.estado || 'por_iniciar';
     document.getElementById('btnEliminar').classList.remove('hidden');
+    itemsTarea = t.items || [];
+    pintarLista();
+    respTarea = t.responsables || [];
+    pintarResponsablesTarea();
     abrirModal();
 }
 
 async function guardarTarea() {
+    if (!tareaActualId && document.getElementById('inpNuevoItem').value.trim()) agregarItemLista();
+    if (!tareaActualId && document.getElementById('inpRespTarea').value.trim().length >= 3) agregarResponsableTarea();
+    if (!tareaActualId && respNuevos.length === 0) {
+        errorModal('La tarea debe tener al menos un responsable. Escribe su nombre y presiona "+ Registrar".');
+        document.getElementById('inpRespTarea').focus();
+        return;
+    }
     const body = {
         nombre:         document.getElementById('inpNombre').value.trim(),
         descripcion:    document.getElementById('inpDescripcion').value || null,
@@ -568,6 +835,8 @@ async function guardarTarea() {
         fecha_entrega:  document.getElementById('inpFecha').value       || null,
         prioridad:      document.getElementById('inpPrioridad').value,
         estado:         document.getElementById('inpEstado').value,
+        items:          tareaActualId ? undefined : itemsNuevos,
+        responsables:   tareaActualId ? undefined : respNuevos,
         _token:         R.csrf,
     };
 
@@ -678,7 +947,7 @@ async function marcarCompletadaRapido(id) {
     if (data.ok) {
         location.reload();
     } else {
-        alert(data.message || 'Error al actualizar estado.');
+        avisoTablero(data.message || 'Error al actualizar estado.');
     }
 }
 </script>

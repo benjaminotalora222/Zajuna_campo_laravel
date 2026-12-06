@@ -140,6 +140,7 @@
                         <th class="text-left px-4 py-4 text-xs font-bold uppercase tracking-wider" style="color:#9a9a8a;">Tipo</th>
                         <th class="text-left px-4 py-4 text-xs font-bold uppercase tracking-wider" style="color:#9a9a8a;">Cuenta / Correo</th>
                         <th class="text-left px-4 py-4 text-xs font-bold uppercase tracking-wider" style="color:#9a9a8a;">Teléfono</th>
+                        <th class="text-left px-4 py-4 text-xs font-bold uppercase tracking-wider" style="color:#9a9a8a;">Contactos</th>
                         <th class="text-left px-4 py-4 text-xs font-bold uppercase tracking-wider" style="color:#9a9a8a;">Estado</th>
                         <th class="text-right px-6 py-4 text-xs font-bold uppercase tracking-wider" style="color:#9a9a8a;">Acciones</th>
                     </tr>
@@ -214,6 +215,24 @@
                             @endif
                         </td>
 
+                        {{-- Contactos --}}
+                        <td class="px-4 py-4 text-xs" style="color:#5a5a4f;">
+                            @forelse($p->contactos->take(2) as $c)
+                                <div class="{{ $loop->first ? '' : 'mt-1.5' }}">
+                                    <span class="block font-semibold" style="color:#1c2b16;">{{ $c->nombre }}</span>
+                                    <span class="block font-mono text-[11px] text-gray-400">{{ $c->tipo_documento }} {{ $c->numero_documento }} · {{ $c->telefono }}</span>
+                                </div>
+                            @empty
+                                <span style="color:#9a9a8a;">—</span>
+                            @endforelse
+                            @if($p->contactos->count() > 2)
+                                <button type="button" onclick='abrirModalEditar(@json($p))'
+                                        class="mt-1.5 text-[11px] font-bold hover:underline" style="color:#71277a;">
+                                    +{{ $p->contactos->count() - 2 }} más
+                                </button>
+                            @endif
+                        </td>
+
                         {{-- Estado --}}
                         <td class="px-4 py-4">
                             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border"
@@ -279,7 +298,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="7" class="px-6 py-16 text-center" style="color:#9a9a8a;">
+                        <td colspan="8" class="px-6 py-16 text-center" style="color:#9a9a8a;">
                             <svg class="w-12 h-12 mx-auto mb-3 opacity-30" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                                 <path d="M3 6h18l-2 12H5L3 6Z"/><path d="M8 6V4a4 4 0 0 1 8 0v2"/>
                             </svg>
@@ -338,7 +357,7 @@
      MODAL CREAR / EDITAR PROVEEDOR
 ═══════════════════════════════════════════════════════ --}}
 <div id="modalForm" class="fixed inset-0 z-50 hidden items-center justify-center p-4 backdrop-blur-sm" style="background:rgba(0,0,0,0.45);">
-    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden border border-gray-100" onclick="event.stopPropagation()">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden border border-gray-100" onclick="event.stopPropagation()">
 
         {{-- Cabecera modal --}}
         <div class="flex items-center justify-between px-7 py-5 border-b shrink-0" style="border-color:#f3f0e8; background:#fffcf6;">
@@ -475,6 +494,49 @@
                     <p class="text-[11px] text-gray-400 mt-0.5">Si se deja vacío, tomará el nombre del proveedor.</p>
                     @error('user_name')<p class="text-xs mt-1 font-semibold text-red-500">{{ $message }}</p>@enderror
                 </div>
+            </div>
+
+            {{-- CONTACTOS DEL PROVEEDOR --}}
+            <div class="pt-2">
+                <div class="flex items-center justify-between gap-2 pb-2 border-b" style="border-color:#f3f0e8;">
+                    <div class="flex items-center gap-2">
+                        <svg class="w-4 h-4 text-purple-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>
+                        </svg>
+                        <span class="text-xs font-bold uppercase tracking-wider" style="color:#71277a;">Contactos del proveedor</span>
+                        <span id="contactosContador" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700">0</span>
+                    </div>
+                    <button type="button" onclick="agregarContacto()"
+                            class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg border border-purple-200 text-purple-700 bg-purple-50 hover:bg-purple-100 transition shadow-2xs"
+                            title="Agregar una persona de contacto">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path d="M12 5v14M5 12h14"/>
+                        </svg>
+                        <span>Agregar contacto</span>
+                    </button>
+                </div>
+                <p class="text-[11px] text-gray-500 mt-1">Personas con las que se puede comunicar sobre este proveedor (opcional).</p>
+
+                <div class="mt-3 rounded-xl border overflow-hidden" style="border-color:#f3f0e8;">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="text-left text-[11px] font-bold uppercase tracking-wider" style="background:#fafafa; color:#9a9a8a;">
+                                <th class="px-3 py-2 w-[130px]">Tipo doc.</th>
+                                <th class="px-3 py-2">Número</th>
+                                <th class="px-3 py-2">Nombre</th>
+                                <th class="px-3 py-2 w-[130px]">Teléfono</th>
+                                <th class="px-2 py-2 w-10"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="contactosBody"></tbody>
+                    </table>
+                    <div id="contactosVacio" class="px-4 py-5 text-center text-xs" style="color:#9a9a8a;">
+                        Sin contactos. Usa <strong style="color:#71277a;">+ Agregar contacto</strong> para registrar uno.
+                    </div>
+                </div>
+                @if($errors->has('contactos') || collect($errors->keys())->contains(fn($k) => str_starts_with($k, 'contactos.')))
+                    <p class="text-xs mt-1 font-semibold text-red-500">Revisa los datos de los contactos.</p>
+                @endif
             </div>
 
             {{-- SEPARADOR CUENTA DE ACCESO --}}
@@ -625,6 +687,66 @@
 </div>
 
 <script>
+const TIPOS_DOCUMENTO = @json(\App\Models\ProveedorContacto::TIPOS_DOCUMENTO);
+let contactoIndex = 0;
+
+function escHtml(v) {
+    return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function actualizarContactosUI() {
+    const n = document.querySelectorAll('#contactosBody tr').length;
+    document.getElementById('contactosContador').textContent = n;
+    document.getElementById('contactosVacio').classList.toggle('hidden', n > 0);
+}
+
+function agregarContacto(c = {}) {
+    const i = contactoIndex++;
+    const opciones = Object.entries(TIPOS_DOCUMENTO).map(([cod, nombre]) =>
+        `<option value="${cod}" title="${escHtml(nombre)}" ${ (c.tipo_documento || 'CC') === cod ? 'selected' : '' }>${cod}</option>`
+    ).join('');
+    const inputCls = 'w-full px-2.5 py-2 rounded-lg border text-xs outline-none bg-white focus:border-green-600';
+    const tr = document.createElement('tr');
+    tr.className = 'border-t';
+    tr.style.borderColor = '#f3f0e8';
+    tr.innerHTML = `
+        <td class="px-2 py-2">
+            <select name="contactos[${i}][tipo_documento]" required class="${inputCls}" style="border-color:#e7e0cc;">${opciones}</select>
+        </td>
+        <td class="px-2 py-2">
+            <input type="text" name="contactos[${i}][numero_documento]" value="${escHtml(c.numero_documento)}" required
+                   minlength="3" maxlength="20" placeholder="Ej. 1012345678"
+                   oninput="this.value = this.value.replace(/[^A-Za-z0-9-]/g, '').toUpperCase()"
+                   class="${inputCls} font-mono" style="border-color:#e7e0cc;">
+        </td>
+        <td class="px-2 py-2">
+            <input type="text" name="contactos[${i}][nombre]" value="${escHtml(c.nombre)}" required
+                   minlength="3" maxlength="150" placeholder="Ej. Carlos Pérez"
+                   oninput="this.value = this.value.replace(/^[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ]+/, '').replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s\-\.']/g, '')"
+                   class="${inputCls}" style="border-color:#e7e0cc;">
+        </td>
+        <td class="px-2 py-2">
+            <input type="text" name="contactos[${i}][telefono]" value="${escHtml(c.telefono)}" required
+                   minlength="7" maxlength="10" inputmode="numeric" placeholder="3001234567"
+                   oninput="this.value = this.value.replace(/\D/g, '')"
+                   class="${inputCls} font-mono" style="border-color:#e7e0cc;">
+        </td>
+        <td class="px-2 py-2 text-center">
+            <button type="button" onclick="this.closest('tr').remove(); actualizarContactosUI();"
+                    class="w-7 h-7 rounded-lg inline-flex items-center justify-center hover:scale-110 transition"
+                    style="background:#fef2f2; color:#ef4444;" title="Quitar contacto">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+        </td>`;
+    document.getElementById('contactosBody').appendChild(tr);
+    actualizarContactosUI();
+    if (!c.nombre) tr.querySelector('input').focus();
+}
+
+function limpiarContactos() {
+    document.getElementById('contactosBody').innerHTML = '';
+    actualizarContactosUI();
+}
 function abrirModal(id) {
     const m = document.getElementById(id);
     if (!m) return;
@@ -686,6 +808,7 @@ function abrirModalCrear() {
     document.getElementById('inputPassword').value = '';
     document.getElementById('inputPasswordConfirm').value = '';
     document.getElementById('inputEstado').checked = true;
+    limpiarContactos();
 
     // Reglas de contraseña
     document.getElementById('passReq').classList.remove('hidden');
@@ -718,6 +841,8 @@ function abrirModalEditar(p) {
     document.getElementById('inputPassword').value = '';
     document.getElementById('inputPasswordConfirm').value = '';
     document.getElementById('inputEstado').checked = (p.estado == 1 || p.estado === true);
+    limpiarContactos();
+    (p.contactos || []).forEach(c => agregarContacto(c));
 
     // Contraseña opcional en modo edición
     document.getElementById('passReq').classList.add('hidden');
@@ -778,6 +903,8 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('inputPassword').required = true;
         document.getElementById('passHintProveedor').classList.add('hidden');
     }
+    limpiarContactos();
+    (@json(array_values(old('contactos', [])))).forEach(c => agregarContacto(c));
     abrirModal('modalForm');
 });
 @endif

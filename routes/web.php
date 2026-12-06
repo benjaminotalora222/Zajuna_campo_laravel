@@ -14,12 +14,17 @@ use App\Http\Controllers\Superadmin\ProyectoController;
 use App\Http\Controllers\Superadmin\ProductoController;
 use App\Http\Controllers\Superadmin\ProveedorController;
 use App\Http\Controllers\Superadmin\UsuarioController;
+use App\Http\Controllers\Superadmin\TarifaIvaController;
 use App\Http\Controllers\Operativo\ActividadController as OperativoActividadController;
 use App\Http\Controllers\Operativo\ConsignacionController as OperativoConsignacionController;
 use App\Http\Controllers\Operativo\CronogramaController as OperativoCronogramaController;
 use App\Http\Controllers\Operativo\EjecucionController as OperativoEjecucionController;
 use App\Http\Controllers\Operativo\InventarioController as OperativoInventarioController;
 use App\Http\Controllers\Operativo\ProyectoController as OperativoProyectoController;
+use App\Http\Controllers\Compartido\ProyectoFaseController;
+use App\Http\Controllers\Compartido\ProyectoResponsableController;
+use App\Http\Controllers\Compartido\TareaItemController;
+use App\Http\Controllers\Compartido\TareaResponsableController;
 use App\Http\Controllers\Operativo\VentaController as OperativoVentaController;
 use App\Http\Controllers\Superadmin\ConfiguracionController;
 use App\Http\Controllers\Superadmin\VentaController;
@@ -163,6 +168,17 @@ Route::middleware(['auth', 'role:1'])->prefix('superadmin')->name('superadmin.')
     Route::resource('categorias', CategoriaController::class)->except(['create', 'edit']);
     Route::patch('categorias/{categoria}/toggle', [CategoriaController::class, 'toggleActivo'])->name('categorias.toggle');
 
+    // ── Submódulo Movimientos (entradas y salidas de productos) ──
+    Route::get('movimientos', [\App\Http\Controllers\Superadmin\MovimientoController::class, 'index'])->name('movimientos.index');
+    Route::post('movimientos/entrada', [\App\Http\Controllers\Superadmin\MovimientoController::class, 'registrarEntrada'])->name('movimientos.entrada');
+    Route::post('movimientos/salida', [\App\Http\Controllers\Superadmin\MovimientoController::class, 'registrarSalida'])->name('movimientos.salida');
+
+    // ── Módulo Tarifas de IVA ──
+    Route::get('productos/tarifas-iva', [TarifaIvaController::class, 'index'])->name('productos.tarifas-iva.index');
+    Route::post('productos/tarifas-iva', [TarifaIvaController::class, 'store'])->name('productos.tarifas-iva.store');
+    Route::put('productos/tarifas-iva/{tarifa}', [TarifaIvaController::class, 'update'])->name('productos.tarifas-iva.update');
+    Route::patch('productos/tarifas-iva/{tarifa}/toggle', [TarifaIvaController::class, 'toggleActivo'])->name('productos.tarifas-iva.toggle');
+
     // ── Módulo Ventas ──
     Route::get('ventas/dashboard', [VentaController::class, 'dashboard'])->name('ventas.dashboard');
     Route::get('ventas/{venta}/factura-pos', [VentaController::class, 'facturaPos'])->name('ventas.facturaPos');
@@ -206,7 +222,14 @@ Route::middleware(['auth', 'role:1'])->prefix('superadmin')->name('superadmin.')
     Route::get('reportes/excel', [ReporteController::class, 'exportarExcel'])->name('reportes.excel');
 
     // ── Módulo Proyectos ──
-    Route::resource('proyectos', ProyectoController::class)->except(['show', 'create', 'edit'])->parameters(['proyectos' => 'proyecto']);
+    Route::resource('proyectos', ProyectoController::class)->except(['show', 'create', 'edit', 'update'])->parameters(['proyectos' => 'proyecto']);
+    // Fases del proyecto (en qué fase va y qué toca). Los proyectos no se editan.
+    Route::post('proyectos/{proyecto}/fases', [ProyectoFaseController::class, 'store'])->name('proyectos.fases.store');
+    Route::patch('proyectos/{proyecto}/fases/{fase}/iniciar', [ProyectoFaseController::class, 'iniciar'])->name('proyectos.fases.iniciar');
+    Route::patch('proyectos/{proyecto}/fases/{fase}/completar', [ProyectoFaseController::class, 'completar'])->name('proyectos.fases.completar');
+    Route::delete('proyectos/{proyecto}/fases/{fase}', [ProyectoFaseController::class, 'destroy'])->name('proyectos.fases.destroy');
+    Route::post('proyectos/{proyecto}/responsables', [ProyectoResponsableController::class, 'store'])->name('proyectos.responsables.store');
+    Route::delete('proyectos/{proyecto}/responsables/{responsable}', [ProyectoResponsableController::class, 'destroy'])->name('proyectos.responsables.destroy');
     Route::post('proyectos/aprendices', [AprendizController::class, 'store'])->name('proyectos.aprendices.store');
     Route::get('proyectos/aprendices', [AprendizController::class, 'index'])->name('proyectos.aprendices.index');
     Route::delete('proyectos/aprendices/{aprendiz}', [AprendizController::class, 'destroy'])->name('proyectos.aprendices.destroy');
@@ -224,11 +247,21 @@ Route::middleware(['auth', 'role:1'])->prefix('superadmin')->name('superadmin.')
     Route::put('ejecucion/{tarea}', [EjecucionController::class, 'update'])->name('ejecucion.update');
     Route::patch('ejecucion/{tarea}/estado', [EjecucionController::class, 'moverEstado'])->name('ejecucion.estado');
     Route::delete('ejecucion/{tarea}', [EjecucionController::class, 'destroy'])->name('ejecucion.destroy');
+    // Lista de pendientes de cada tarea (tipo Trello)
+    Route::post('ejecucion/{tarea}/items', [TareaItemController::class, 'store'])->name('ejecucion.items.store');
+    Route::patch('ejecucion/{tarea}/items/{item}', [TareaItemController::class, 'toggle'])->name('ejecucion.items.toggle');
+    Route::delete('ejecucion/{tarea}/items/{item}', [TareaItemController::class, 'destroy'])->name('ejecucion.items.destroy');
+    Route::post('ejecucion/{tarea}/responsables', [TareaResponsableController::class, 'store'])->name('ejecucion.responsables.store');
+    Route::delete('ejecucion/{tarea}/responsables/{responsable}', [TareaResponsableController::class, 'destroy'])->name('ejecucion.responsables.destroy');
     Route::post('tareas/notificar-pendientes', [EjecucionController::class, 'notificarPendientes'])->name('tareas.notificar-pendientes');
 
     // ── Módulo Órdenes de Pedido (Proveedores / Stock Mínimo) ──
     Route::get('ordenes', [\App\Http\Controllers\Superadmin\OrdenPedidoController::class, 'index'])->name('ordenes.index');
     Route::post('ordenes', [\App\Http\Controllers\Superadmin\OrdenPedidoController::class, 'store'])->name('ordenes.store');
+    Route::get('ordenes/consultar', [\App\Http\Controllers\Superadmin\OrdenPedidoController::class, 'consultar'])->name('ordenes.consultar');
+    Route::get('ordenes/pendientes-proveedor', [\App\Http\Controllers\Superadmin\OrdenPedidoController::class, 'pendientesProveedor'])->name('ordenes.pendientes-proveedor');
+    Route::post('ordenes/recibir-varias', [\App\Http\Controllers\Superadmin\OrdenPedidoController::class, 'recibirVarias'])->name('ordenes.recibir-varias');
+    Route::post('ordenes/{orden}/recibir', [\App\Http\Controllers\Superadmin\OrdenPedidoController::class, 'recibir'])->name('ordenes.recibir');
     Route::post('ordenes/{orden}/reenviar', [\App\Http\Controllers\Superadmin\OrdenPedidoController::class, 'reenviar'])->name('ordenes.reenviar');
     Route::patch('ordenes/{orden}/estado', [\App\Http\Controllers\Superadmin\OrdenPedidoController::class, 'cambiarEstado'])->name('ordenes.estado');
     Route::post('ordenes/revisar-stock-minimo', [\App\Http\Controllers\Superadmin\OrdenPedidoController::class, 'revisarStockMinimo'])->name('ordenes.revisar-stock-minimo');
@@ -275,7 +308,14 @@ Route::middleware(['auth', 'role:2'])->prefix('operativo')->name('operativo.')->
     Route::get('reportes/excel', [\App\Http\Controllers\Superadmin\ReporteController::class, 'exportarExcel'])->name('reportes.excel');
 
     // Investigación
-    Route::resource('proyectos', OperativoProyectoController::class)->except(['show', 'create', 'edit'])->parameters(['proyectos' => 'proyecto']);
+    Route::resource('proyectos', OperativoProyectoController::class)->except(['show', 'create', 'edit', 'update'])->parameters(['proyectos' => 'proyecto']);
+    // Fases del proyecto (en qué fase va y qué toca). Los proyectos no se editan.
+    Route::post('proyectos/{proyecto}/fases', [ProyectoFaseController::class, 'store'])->name('proyectos.fases.store');
+    Route::patch('proyectos/{proyecto}/fases/{fase}/iniciar', [ProyectoFaseController::class, 'iniciar'])->name('proyectos.fases.iniciar');
+    Route::patch('proyectos/{proyecto}/fases/{fase}/completar', [ProyectoFaseController::class, 'completar'])->name('proyectos.fases.completar');
+    Route::delete('proyectos/{proyecto}/fases/{fase}', [ProyectoFaseController::class, 'destroy'])->name('proyectos.fases.destroy');
+    Route::post('proyectos/{proyecto}/responsables', [ProyectoResponsableController::class, 'store'])->name('proyectos.responsables.store');
+    Route::delete('proyectos/{proyecto}/responsables/{responsable}', [ProyectoResponsableController::class, 'destroy'])->name('proyectos.responsables.destroy');
     Route::post('proyectos/aprendices', [AprendizController::class, 'store'])->name('proyectos.aprendices.store');
     Route::get('proyectos/aprendices', [AprendizController::class, 'index'])->name('proyectos.aprendices.index');
 
@@ -287,6 +327,12 @@ Route::middleware(['auth', 'role:2'])->prefix('operativo')->name('operativo.')->
     Route::put('ejecucion/{tarea}', [OperativoEjecucionController::class, 'update'])->name('ejecucion.update');
     Route::patch('ejecucion/{tarea}/estado', [OperativoEjecucionController::class, 'moverEstado'])->name('ejecucion.estado');
     Route::delete('ejecucion/{tarea}', [OperativoEjecucionController::class, 'destroy'])->name('ejecucion.destroy');
+    // Lista de pendientes de cada tarea (tipo Trello)
+    Route::post('ejecucion/{tarea}/items', [TareaItemController::class, 'store'])->name('ejecucion.items.store');
+    Route::patch('ejecucion/{tarea}/items/{item}', [TareaItemController::class, 'toggle'])->name('ejecucion.items.toggle');
+    Route::delete('ejecucion/{tarea}/items/{item}', [TareaItemController::class, 'destroy'])->name('ejecucion.items.destroy');
+    Route::post('ejecucion/{tarea}/responsables', [TareaResponsableController::class, 'store'])->name('ejecucion.responsables.store');
+    Route::delete('ejecucion/{tarea}/responsables/{responsable}', [TareaResponsableController::class, 'destroy'])->name('ejecucion.responsables.destroy');
     Route::post('tareas/notificar-pendientes', [OperativoEjecucionController::class, 'notificarPendientes'])->name('tareas.notificar-pendientes');
 });
 

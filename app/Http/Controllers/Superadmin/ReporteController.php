@@ -270,17 +270,10 @@ class ReporteController extends Controller
 
         [$inicio, $fin, $periodoTexto] = $this->calcularRango($periodo, $anio, $mes, $fechaInicio, $fechaFin, $fecha);
 
-        $datos = match ($modulo) {
-            'productos'            => $this->datosProductos(),
-            'mas_vendidos'         => $this->datosMasVendidos($inicio, $fin),
-            'ejecucion'            => $this->datosActividades($inicio, $fin),
-            'transferencias_shows' => $this->datosTransferenciasShows($inicio, $fin, $request->input('tipo'), $request->input('espacio')),
-            'tareas'               => $this->dareasTareas($inicio, $fin),
-            'proyectos'            => $this->datosProyectos(),
-            'inventario'           => $this->datosInventario(),
-            'ventas_proveedor'     => $this->datosVentasProveedor($inicio, $fin, $proveedorId),
-            default                => $proveedorId ? $this->datosVentasProveedor($inicio, $fin, $proveedorId) : $this->datosVentas($inicio, $fin),
-        };
+        $datos = $this->obtenerDatos($request, $modulo, $inicio, $fin);
+        if ($this->sinDatos($modulo, $datos)) {
+            return $this->avisoSinDatos($modulo, $periodoTexto);
+        }
 
         $nombresMes = [1=>'Enero',2=>'Febrero',3=>'Marzo',4=>'Abril',5=>'Mayo',6=>'Junio',
                        7=>'Julio',8=>'Agosto',9=>'Septiembre',10=>'Octubre',11=>'Noviembre',12=>'Diciembre'];
@@ -348,17 +341,19 @@ class ReporteController extends Controller
             ? $inicio->format('Y-m-d')
             : "{$inicio->format('Y-m-d')}-a-{$fin->format('Y-m-d')}";
 
+        $datos = $this->obtenerDatos($request, $modulo, $inicio, $fin);
+        if ($this->sinDatos($modulo, $datos)) {
+            return $this->avisoSinDatos($modulo, $periodoTexto);
+        }
+
         if ($modulo === 'transferencias_shows') {
-            $datos = $this->datosTransferenciasShows($inicio, $fin, $tipo, $espacio);
             $content = $this->generarExcelTransferenciasShows($datos, $periodoTexto, $inicio, $fin);
             $nombreArchivo = "informe-transferencias-y-shows-{$periodo}-{$fechasArchivo}.xls";
         } elseif ($modulo === 'ventas' || $modulo === 'ventas_proveedor') {
-            $datos = $proveedorId ? $this->datosVentasProveedor($inicio, $fin, $proveedorId) : $this->datosVentas($inicio, $fin);
             $content = $this->generarExcelVentas($datos, $periodoTexto, $inicio, $fin);
             $nombreArchivo = "informe-ventas-{$periodo}-{$fechasArchivo}.xls";
         } else {
-            $datos = $this->datosTransferenciasShows($inicio, $fin, $tipo, $espacio);
-            $content = $this->generarExcelTransferenciasShows($datos, $periodoTexto, $inicio, $fin);
+            $content = $this->generarExcelModulo($modulo, $datos, $periodoTexto);
             $nombreArchivo = "informe-{$modulo}-{$periodo}-{$fechasArchivo}.xls";
         }
 
@@ -600,6 +595,7 @@ class ReporteController extends Controller
         $enEjecucion      = $actividades->where('estado', 'en_ejecucion')->count();
         $pendientes       = $actividades->where('estado', 'pendiente')->count();
         $tasaCierre       = $totalActividades > 0 ? round(($finalizadas / $totalActividades) * 100, 1) : 0;
+        $participantes    = (int) $actividades->sum('participantes');
 
         $espacios = $eventos->pluck('espacio')->concat($actividades->pluck('espacio_fisico'))
             ->filter()->countBy()->sortDesc()->take(8);
@@ -608,7 +604,7 @@ class ReporteController extends Controller
 
         $stats = compact(
             'totalEventos', 'totalActividades', 'finalizadas',
-            'enEjecucion', 'pendientes', 'tasaCierre', 'espacios', 'porTipo'
+            'enEjecucion', 'pendientes', 'tasaCierre', 'espacios', 'porTipo', 'participantes'
         );
 
         return compact('eventos', 'actividades', 'stats');
@@ -656,6 +652,7 @@ class ReporteController extends Controller
                 <td class="kpi-title">EN EJECUCIÓN</td>
                 <td class="kpi-title">PENDIENTES</td>
                 <td class="kpi-title" colspan="2">TASA DE CUMPLIMIENTO</td>
+                <td class="kpi-title">PARTICIPANTES</td>
             </tr>
             <tr>
                 <td class="kpi-value" colspan="2"><?= $stats['totalEventos'] ?></td>
@@ -664,6 +661,7 @@ class ReporteController extends Controller
                 <td class="kpi-value" style="color:#b45309;"><?= $stats['enEjecucion'] ?></td>
                 <td class="kpi-value" style="color:#71277a;"><?= $stats['pendientes'] ?></td>
                 <td class="kpi-value" style="color:#2563eb;" colspan="2"><?= $stats['tasaCierre'] ?>%</td>
+                <td class="kpi-value" style="color:#1d4ed8;"><?= number_format($stats['participantes'] ?? 0, 0, ',', '.') ?></td>
             </tr>
             <tr><td colspan="8"></td></tr>
         </table>
@@ -841,5 +839,126 @@ class ReporteController extends Controller
         </html>
         <?php
         return ob_get_clean();
+    }
+
+    // ── Datos de cada reporte, aviso cuando no hay datos y Excel por módulo ──
+
+    private function obtenerDatos(Request $request, string $modulo, $inicio, $fin): array
+    {
+        $proveedorId = $request->input('proveedor_id');
+        return match ($modulo) {
+            'productos'            => $this->datosProductos(),
+            'mas_vendidos'         => $this->datosMasVendidos($inicio, $fin),
+            'ejecucion'            => $this->datosActividades($inicio, $fin),
+            'transferencias_shows' => $this->datosTransferenciasShows($inicio, $fin, $request->input('tipo'), $request->input('espacio')),
+            'tareas'               => $this->dareasTareas($inicio, $fin),
+            'proyectos'            => $this->datosProyectos(),
+            'inventario'           => $this->datosInventario(),
+            'ventas_proveedor'     => $this->datosVentasProveedor($inicio, $fin, $proveedorId),
+            default                => $proveedorId ? $this->datosVentasProveedor($inicio, $fin, $proveedorId) : $this->datosVentas($inicio, $fin),
+        };
+    }
+
+    /** ¿El reporte quedaría vacío? (HU ADM-003, escenario "periodo sin datos") */
+    private function sinDatos(string $modulo, array $datos): bool
+    {
+        $vacia = fn($c) => $c === null || (is_countable($c) ? count($c) === 0 : false);
+        return match ($modulo) {
+            'transferencias_shows' => $vacia($datos['eventos'] ?? null) && $vacia($datos['actividades'] ?? null),
+            'mas_vendidos', 'productos' => $vacia($datos['productos'] ?? null),
+            'ejecucion'  => $vacia($datos['actividades'] ?? null),
+            'tareas'     => $vacia($datos['tareas'] ?? null),
+            'proyectos'  => $vacia($datos['proyectos'] ?? null),
+            'inventario' => $vacia($datos['productos'] ?? null),
+            default      => $vacia($datos['ventas'] ?? null),
+        };
+    }
+
+    private function avisoSinDatos(string $modulo, string $periodoTexto)
+    {
+        $nombres = [
+            'ventas' => 'ventas', 'ventas_proveedor' => 'ventas de ese proveedor', 'mas_vendidos' => 'productos vendidos',
+            'transferencias_shows' => 'transferencias ni shows', 'ejecucion' => 'actividades', 'tareas' => 'tareas',
+            'proyectos' => 'proyectos', 'productos' => 'productos', 'inventario' => 'productos en inventario',
+        ];
+        $que = $nombres[$modulo] ?? 'registros';
+        $mensaje = "No hay datos disponibles para el periodo consultado ({$periodoTexto}): no se encontraron {$que}. Prueba con otras fechas.";
+
+        $previa = url()->previous();
+        $destino = ($previa && $previa !== url()->current() && !str_contains($previa, '/reportes/'))
+            ? $previa
+            : (auth()->user()->role_id === 1 ? route('superadmin.reportes.index', ['pestana' => 'generar']) : route('operativo.dashboard'));
+
+        return redirect($destino)->with('error', $mensaje);
+    }
+
+    /** Excel (formato HTML que abre Excel) para los módulos que no tienen uno propio. */
+    private function generarExcelModulo(string $modulo, array $datos, string $periodoTexto): string
+    {
+        $e = fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
+        $f = fn($d) => $d ? \Carbon\Carbon::parse($d)->format('d/m/Y') : '—';
+        $estadoTarea = ['por_iniciar' => 'Por iniciar', 'en_progreso' => 'En progreso', 'completada' => 'Completada'];
+
+        [$titulo, $kpis, $encabezados, $filas] = match ($modulo) {
+            'proyectos' => [
+                'INFORME DE AVANCE POR PROYECTO',
+                ['Proyectos' => $datos['stats']['total'], 'Avance promedio' => round($datos['proyectos']->avg('porcentajeAvance') ?? 0) . '%'],
+                ['Proyecto', 'Responsable', 'Estado', 'Avance', 'Tarea', 'Estado de la tarea', 'Fecha de entrega'],
+                $datos['proyectos']->flatMap(function ($p) use ($estadoTarea, $f) {
+                    $base = [$p->nombre, $p->responsable->name ?? '—', ucfirst(str_replace('_', ' ', (string) $p->estado)), (int) ($p->porcentajeAvance ?? 0) . '%'];
+                    if ($p->tareas->isEmpty()) return [array_merge($base, ['Sin tareas registradas', '', ''])];
+                    return $p->tareas->map(fn($t) => array_merge($base, [$t->nombre, $estadoTarea[$t->estado] ?? $t->estado, $f($t->fecha_entrega)]));
+                })->all(),
+            ],
+            'tareas' => [
+                'REPORTE DE TAREAS',
+                ['Tareas' => $datos['stats']['total'], 'Completadas' => $datos['stats']['completada'], 'En progreso' => $datos['stats']['en_progreso'], 'Por iniciar' => $datos['stats']['por_iniciar']],
+                ['Tarea', 'Proyecto', 'Usuario a cargo', 'Estado', 'Prioridad', 'Fecha de entrega'],
+                $datos['tareas']->map(fn($t) => [$t->nombre, $t->proyecto->nombre ?? '—', $t->responsable->name ?? '—', $estadoTarea[$t->estado] ?? $t->estado, ucfirst((string) $t->prioridad), $f($t->fecha_entrega)])->all(),
+            ],
+            'ejecucion' => [
+                'REPORTE DE EJECUCIÓN DE ACTIVIDADES',
+                ['Actividades' => $datos['stats']['total'], 'Finalizadas' => $datos['stats']['finalizado'], 'Participantes' => (int) $datos['actividades']->sum('participantes')],
+                ['Actividad', 'Tipo', 'Estado', 'Fecha', 'Duración (min)', 'Orientador', 'Participantes', 'Planeada'],
+                $datos['actividades']->map(fn($a) => [$a->tema, Actividad::TIPOS[$a->tipo] ?? '—', ucfirst(str_replace('_', ' ', (string) $a->estado)), $f($a->fecha_hora ?? $a->fecha_limite), $a->duracion ?? '—', $a->orientador ?? '—', $a->participantes ?? '—', $a->no_planeada ? 'No' : 'Sí'])->all(),
+            ],
+            'mas_vendidos' => [
+                'PRODUCTOS MÁS VENDIDOS',
+                ['Productos' => $datos['totalProductos'], 'Unidades vendidas' => $datos['totalUnidades'], 'Ingresos' => '$' . number_format($datos['totalIngresos'], 0, ',', '.')],
+                ['Producto', 'Categoría', 'Unidades', 'Ventas', 'Total vendido'],
+                $datos['productos']->map(fn($p) => [$p->nombre, $p->categoria ?? '—', $p->unidades, $p->total_ordenes, '$' . number_format($p->total_ventas, 0, ',', '.')])->all(),
+            ],
+            default => [ // productos e inventario
+                $modulo === 'inventario' ? 'REPORTE DE INVENTARIO' : 'REPORTE DE PRODUCTOS',
+                ['Productos' => $datos['stats']['total_prod'] ?? $datos['stats']['total'] ?? 0, 'Stock bajo' => $datos['stats']['bajo'] ?? 0, 'Agotados' => $datos['stats']['agotado'] ?? 0],
+                ['Producto', 'Categoría', 'Precio', 'Stock actual', 'Stock mínimo', 'Estado'],
+                $datos['productos']->map(fn($p) => [$p->nombre, $p->categoria ?? '—', '$' . number_format($p->precio, 0, ',', '.'), $p->stockActual ?? 0, $p->stockMinimo ?? '—', $p->activo ? 'Activo' : 'Inactivo'])->all(),
+            ],
+        };
+
+        $cols = count($encabezados);
+        $usuario = auth()->user();
+        $html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head>'
+            . '<meta http-equiv="Content-Type" content="text/html; charset=utf-8" /><style>'
+            . 'body{font-family:Arial,sans-serif;font-size:11px;color:#1c2b16}table{border-collapse:collapse;margin-bottom:16px}'
+            . 'th{background:#39a900;color:#fff;font-weight:bold;padding:7px 9px;border:1px solid #2d8500;text-align:left}'
+            . 'td{padding:6px 9px;border:1px solid #d4d4d4}.t{font-size:16px;font-weight:bold;color:#71277a;border:none}.m{font-size:10px;color:#555;border:none}'
+            . '.kt{background:#faf5ff;color:#71277a;font-weight:bold;font-size:9px;text-transform:uppercase;text-align:center}.kv{font-size:15px;font-weight:bold;text-align:center}'
+            . '</style></head><body><table>'
+            . '<tr><td colspan="' . $cols . '" class="t">ZAJUNA CAMPO — ' . $e($titulo) . '</td></tr>'
+            . '<tr><td colspan="' . $cols . '" class="m">Generado por: ' . $e($usuario->name ?? 'Usuario') . ' | Fecha: ' . now()->format('d/m/Y H:i') . ' | Período: ' . $e($periodoTexto) . '</td></tr>'
+            . '</table><table><tr>';
+        foreach ($kpis as $k => $v) $html .= '<td class="kt">' . $e($k) . '</td>';
+        $html .= '</tr><tr>';
+        foreach ($kpis as $v) $html .= '<td class="kv">' . $e($v) . '</td>';
+        $html .= '</tr></table><table><tr>';
+        foreach ($encabezados as $h) $html .= '<th>' . $e($h) . '</th>';
+        $html .= '</tr>';
+        foreach ($filas as $fila) {
+            $html .= '<tr>';
+            foreach ($fila as $c) $html .= '<td>' . $e($c) . '</td>';
+            $html .= '</tr>';
+        }
+        return $html . '</table></body></html>';
     }
 }

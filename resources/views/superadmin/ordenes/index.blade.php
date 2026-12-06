@@ -118,6 +118,15 @@
         </div>
     </div>
 
+    {{-- PESTAÑAS DEL MÓDULO --}}
+    @php $pestanaActiva = in_array(request('pestana'), ['ordenes', 'por_pedir'], true) ? request('pestana') : 'ordenes'; @endphp
+    @include('partials.pestanas-modulo', ['pestanas' => [
+        'ordenes'   => ['label' => 'Órdenes de pedido', 'icono' => '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'],
+        'por_pedir' => ['label' => 'Productos por pedir', 'icono' => '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>', 'contador' => $productosStockBajo->count()],
+    ], 'activa' => $pestanaActiva])
+
+    {{-- ══ PESTAÑA: PRODUCTOS POR PEDIR ══ --}}
+    <div data-panel-pestana="por_pedir" class="{{ $pestanaActiva === 'por_pedir' ? '' : 'hidden' }}">
     {{-- LISTADO DE PRODUCTOS EN STOCK MÍNIMO QUE REQUIEREN ORDEN --}}
     @if($productosStockBajo->count())
     <div class="bg-white rounded-2xl p-5 mb-8 border shadow-sm" style="border-color:#fde68a; background:#fffdf5;">
@@ -169,7 +178,54 @@
             @endforeach
         </div>
     </div>
+    @else
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 px-6 py-14 text-center mb-8">
+        <p class="text-sm font-bold" style="color:#166534;">✓ Ningún producto está en su stock mínimo.</p>
+        <p class="text-xs mt-1" style="color:#9a9a8a;">Cuando un producto llegue a su stock mínimo aparecerá aquí para pedirlo al proveedor.</p>
+    </div>
     @endif
+    </div>
+
+    {{-- ══ PESTAÑA: ÓRDENES DE PEDIDO ══ --}}
+    <div data-panel-pestana="ordenes" class="{{ $pestanaActiva === 'ordenes' ? '' : 'hidden' }}">
+    @if($errors->any())
+        <div class="mb-6 p-4 rounded-xl border shadow-sm text-sm" style="background:#fef2f2; border-color:#fecaca; color:#991b1b;">
+            <p class="font-bold mb-1">No se pudo registrar la recepción:</p>
+            <ul class="list-disc pl-5 space-y-0.5">
+                @foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach
+            </ul>
+        </div>
+    @endif
+
+    {{-- CONSULTAR ORDEN DE PEDIDO --}}
+    <div class="bg-white rounded-2xl shadow-sm border p-5 mb-6" style="border-color:#e7e0cc;">
+        <div class="flex flex-col md:flex-row md:items-center gap-4">
+            <div class="flex items-center gap-3 md:w-1/3">
+                <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style="background:#f3e8ff; color:#71277a;">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="m9 14 2 2 4-4"/>
+                    </svg>
+                </div>
+                <div>
+                    <p class="font-extrabold text-sm">Consultar orden de pedido</p>
+                    <p class="text-xs" style="color:#9a9a8a;">Trae los productos pedidos para registrar lo comprado.</p>
+                </div>
+            </div>
+            <form onsubmit="event.preventDefault(); consultarOrden({ numero: document.getElementById('inputConsultarNumero').value });"
+                  class="flex flex-1 gap-2">
+                <input type="text" id="inputConsultarNumero" placeholder="Número de orden, ej. ORD-202612-0001" required
+                       oninput="this.value = this.value.toUpperCase()"
+                       class="flex-1 px-4 py-2.5 rounded-xl border text-sm font-mono outline-none transition focus:border-[#71277a]"
+                       style="border-color:#e7e0cc; background:#fafafa;">
+                <button type="submit"
+                        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white shadow-sm transition hover:opacity-90"
+                        style="background:#71277a;">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                    Consultar
+                </button>
+            </form>
+        </div>
+    </div>
 
     {{-- FILTROS Y BÚSQUEDA --}}
     <form method="GET" action="{{ route('superadmin.ordenes.index') }}" class="flex flex-wrap gap-3 mb-6 items-end">
@@ -180,7 +236,7 @@
                    style="border-color:#e7e0cc; background:#fafafa;">
         </div>
         <div class="min-w-[180px]">
-            <select name="proveedor_id" class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none transition focus:border-[#71277a]"
+            <select data-buscable name="proveedor_id" class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none transition focus:border-[#71277a]"
                     style="border-color:#e7e0cc; background:#fafafa;">
                 <option value="">Todos los proveedores</option>
                 @foreach($proveedores as $prv)
@@ -264,6 +320,12 @@
                                     (Stock al pedir: {{ $ord->stock_actual }} / mín: {{ $ord->stock_minimo }})
                                 </span>
                             </div>
+                            @if(!is_null($ord->cantidad_comprada))
+                                <div class="mt-1 text-[11px] font-bold {{ $ord->cantidad_comprada < $ord->cantidad_solicitada ? 'text-amber-700' : 'text-blue-700' }}">
+                                    Comprado: {{ $ord->cantidad_comprada }} de {{ $ord->cantidad_solicitada }}
+                                    @if($ord->fecha_recepcion) · {{ $ord->fecha_recepcion->format('d/m/Y') }} @endif
+                                </div>
+                            @endif
                         </td>
                         <td class="px-5 py-4 text-xs" style="color:#5a5a4f;">
                             <div>{{ ($ord->fecha_generacion ?? $ord->created_at)?->format('d/m/Y') }}</div>
@@ -271,8 +333,11 @@
                         </td>
                         <td class="px-5 py-4">
                             <span class="inline-block px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider" style="{{ $estadoStyle }}">
-                                {{ $ord->estado }}
+                                {{ $ord->estado === 'generada' ? 'Pendiente de envío' : $ord->estado }}
                             </span>
+                            @if($ord->fecha_envio && $ord->estado !== 'generada')
+                                <p class="text-[10px] mt-1" style="color:#9a9a8a;">Enviada el {{ $ord->fecha_envio->locale('es')->isoFormat('D MMM YYYY, h:mm a') }}</p>
+                            @endif
                         </td>
                         <td class="px-5 py-4 text-center">
                             <div class="inline-flex items-center gap-1.5">
@@ -287,20 +352,30 @@
                                     </button>
                                 </form>
 
-                                {{-- Cambiar estado a Recibida --}}
-                                @if($ord->estado !== 'recibida')
-                                <form id="formRecibida{{ $ord->id }}" method="POST" action="{{ route('superadmin.ordenes.estado', $ord) }}">
+                                {{-- Cancelar orden (solo pendientes) --}}
+                                @if(!in_array($ord->estado, ['recibida', 'cancelada']))
+                                <form id="formCancelar{{ $ord->id }}" method="POST" action="{{ route('superadmin.ordenes.estado', $ord) }}">
                                     @csrf
                                     @method('PATCH')
-                                    <input type="hidden" name="estado" value="recibida">
+                                    <input type="hidden" name="estado" value="cancelada">
                                     <button type="button"
-                                            onclick="confirmarMarcarRecibida('formRecibida{{ $ord->id }}', '{{ $ord->numero_orden }}')"
-                                            class="p-2 rounded-xl border hover:bg-emerald-50 text-emerald-700 transition cursor-pointer"
-                                            style="border-color:#bbf7d0;" title="Marcar como mercancía recibida">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                                            onclick="confirmarCancelarOrden('formCancelar{{ $ord->id }}', '{{ $ord->numero_orden }}')"
+                                            class="p-2 rounded-xl border hover:bg-red-50 text-red-600 transition cursor-pointer"
+                                            style="border-color:#fecaca;" title="Cancelar orden">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>
                                     </button>
                                 </form>
                                 @endif
+
+                                {{-- Consultar / recibir orden --}}
+                                <button type="button" onclick="consultarOrden({ id: {{ $ord->id }} })"
+                                        class="p-2 rounded-xl border transition cursor-pointer {{ in_array($ord->estado, ['recibida', 'cancelada']) ? 'hover:bg-blue-50 text-blue-700' : 'hover:bg-emerald-50 text-emerald-700' }}"
+                                        style="border-color:{{ in_array($ord->estado, ['recibida', 'cancelada']) ? '#bfdbfe' : '#bbf7d0' }};"
+                                        title="{{ in_array($ord->estado, ['recibida', 'cancelada']) ? 'Consultar orden' : 'Consultar y registrar lo comprado' }}">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="m9 14 2 2 4-4"/>
+                                    </svg>
+                                </button>
                             </div>
                         </td>
                     </tr>
@@ -329,6 +404,85 @@
             </button>
         </div>
         @endif
+    </div>
+    </div>
+
+    {{-- MODAL CONSULTAR / RECIBIR ORDEN --}}
+    <div id="modalRecepcion" class="fixed inset-0 z-50 hidden items-center justify-center p-4 backdrop-blur-sm" style="background:rgba(28,43,22,.55);"
+         onclick="if (event.target === this) cerrarRecepcion()">
+        <form id="formRecepcion" method="POST" action="" class="bg-white rounded-3xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden border border-gray-100">
+            @csrf
+            {{-- Cabecera --}}
+            <div class="flex items-start justify-between gap-4 px-7 py-5 border-b shrink-0" style="border-color:#f3f0e8; background:#fffcf6;">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-wider" style="color:#9a9a8a;">Orden de pedido</p>
+                    <h3 class="text-xl font-extrabold" style="color:#71277a;" id="recNumero">—</h3>
+                    <p class="text-xs mt-1" style="color:#5a5a4f;">
+                        <span id="recProveedor"></span> · Emitida el <span id="recFecha"></span>
+                    </p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span id="recEstado" class="px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider"></span>
+                    <button type="button" onclick="cerrarRecepcion()" class="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-gray-100 transition text-gray-500" title="Cerrar">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            {{-- Cuerpo --}}
+            <div class="px-7 py-5 overflow-y-auto space-y-4">
+                <div id="recAvisoRecibida" class="hidden px-4 py-3 rounded-xl text-sm font-semibold" style="background:#eff6ff; color:#1e40af;"></div>
+
+                <div class="rounded-2xl border overflow-hidden" style="border-color:#f3f0e8;">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="text-left text-[11px] font-bold uppercase tracking-wider" style="background:#faf8f2; color:#71277a;">
+                                <th class="px-4 py-3">Producto</th>
+                                <th class="px-4 py-3 text-center w-[150px]">Cantidad solicitada</th>
+                                <th class="px-4 py-3 text-center w-[150px]">Cantidad comprada</th>
+                                <th class="px-4 py-3 text-center w-[110px]">Diferencia</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recItems"></tbody>
+                        <tfoot>
+                            <tr class="border-t font-extrabold" style="border-color:#f3f0e8; background:#fafafa;">
+                                <td class="px-4 py-3 text-right text-xs uppercase tracking-wider" style="color:#9a9a8a;">Totales</td>
+                                <td class="px-4 py-3 text-center" id="recTotalSolicitado">0</td>
+                                <td class="px-4 py-3 text-center" id="recTotalComprado">0</td>
+                                <td class="px-4 py-3 text-center" id="recTotalDiferencia">0</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div id="recCamposRecepcion" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold mb-1">Fecha de recepción <span style="color:#ef4444;">*</span></label>
+                        <input type="date" name="fecha_recepcion" id="recFechaRecepcion" value="{{ now()->toDateString() }}" max="{{ now()->toDateString() }}" required
+                               class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                    </div>
+                    <div class="flex items-end">
+                        <p class="text-[11px] leading-snug" style="color:#9a9a8a;">
+                            La <strong>cantidad solicitada</strong> no se puede editar. Escribe la <strong>cantidad comprada</strong>
+                            (0 si no llegó). Al registrar, lo comprado entra al inventario y la orden queda <strong>recibida</strong>.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Pie --}}
+            <div class="flex justify-end gap-3 px-7 py-4 border-t shrink-0" style="border-color:#f3f0e8;">
+                <button type="button" onclick="cerrarRecepcion()" class="px-5 py-2.5 rounded-xl font-bold text-sm border hover:bg-gray-50 transition" style="border-color:#e7e0cc; color:#5a5a4f;">
+                    Cerrar
+                </button>
+                <button type="submit" id="recBtnRegistrar"
+                        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white shadow-sm transition hover:opacity-90"
+                        style="background:#39a900;">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                    Registrar recepción
+                </button>
+            </div>
+        </form>
     </div>
 
     {{-- MODAL NUEVA ORDEN DE PEDIDO --}}
@@ -360,7 +514,7 @@
 
                 <div>
                     <label class="block text-xs font-bold mb-1" style="color:#5a5a4f;">Producto a solicitar *</label>
-                    <select name="producto_id" id="modalSelectProducto" required
+                    <select data-buscable name="producto_id" id="modalSelectProducto" required
                             onchange="actualizarInfoProducto(this)"
                             class="w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none transition focus:border-[#71277a]"
                             style="border-color:#e7e0cc; background:#fafafa;">
@@ -600,13 +754,13 @@ function confirmarReenvioOrden(formId, numeroOrden, correo) {
     });
 }
 
-function confirmarMarcarRecibida(formId, numeroOrden) {
+function confirmarCancelarOrden(formId, numeroOrden) {
     mostrarConfirmacion({
-        titulo: `¿Marcar Orden #${numeroOrden} como Recibida?`,
-        mensaje: 'Esta acción actualizará el estado de la orden indicando que la mercancía ha sido recibida físicamente en las instalaciones de Zajuna Campo.',
-        icono: 'check',
-        textoConfirmar: 'Sí, Marcar Recibida',
-        colorConfirmar: '#16a34a',
+        titulo: `¿Cancelar la orden #${numeroOrden}?`,
+        mensaje: 'La orden dejará de estar pendiente y no se podrá recibir. Úsalo si el pedido no va a llegar o si su producto fue eliminado.',
+        icono: 'alerta',
+        textoConfirmar: 'Sí, cancelar orden',
+        colorConfirmar: '#dc2626',
         onConfirm: () => {
             document.getElementById(formId)?.submit();
         }
@@ -709,6 +863,135 @@ document.addEventListener('DOMContentLoaded', () => {
         actualizarInfoProducto(sel);
     }
 });
+// ── Consultar / recibir orden de pedido ─────────────────────────
+const URL_CONSULTAR_ORDEN = @json(route('superadmin.ordenes.consultar'));
+const ESTILOS_ESTADO = {
+    enviada:   'background:#f0fdf4; color:#166534;',
+    recibida:  'background:#eff6ff; color:#1e40af;',
+    cancelada: 'background:#fef2f2; color:#991b1b;',
+};
+
+function escOrden(v) {
+    return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function consultarOrden(params) {
+    const url = new URL(URL_CONSULTAR_ORDEN, window.location.origin);
+    Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== '') url.searchParams.set(k, String(v).trim()); });
+    try {
+        const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) {
+            mostrarConfirmacion({
+                titulo: 'Orden no encontrada',
+                mensaje: data.message || 'No se encontró la orden de pedido.',
+                icono: 'alerta',
+                textoConfirmar: 'Entendido',
+                colorConfirmar: '#71277a',
+                onConfirm: () => {}
+            });
+            return;
+        }
+        abrirRecepcion(data.orden, data.items);
+    } catch (e) {
+        alert('No se pudo consultar la orden. Intenta de nuevo.');
+    }
+}
+
+function abrirRecepcion(orden, items) {
+    const editable = orden.puede_recibir;
+    document.getElementById('formRecepcion').action = orden.url_recibir;
+    document.getElementById('recNumero').textContent = orden.numero_orden;
+    document.getElementById('recProveedor').textContent = orden.proveedor || 'Proveedor no asignado';
+    document.getElementById('recFecha').textContent = orden.fecha_emision || '—';
+    const est = document.getElementById('recEstado');
+    est.textContent = orden.estado;
+    est.style.cssText = ESTILOS_ESTADO[orden.estado] || 'background:#faf5ff; color:#71277a;';
+
+    const aviso = document.getElementById('recAvisoRecibida');
+    if (orden.estado === 'recibida') {
+        aviso.textContent = `Orden recibida el ${orden.fecha_recepcion || '—'}${orden.recibido_por ? ' por ' + orden.recibido_por : ''}. Solo consulta.`;
+        aviso.classList.remove('hidden');
+    } else if (orden.estado === 'cancelada') {
+        aviso.textContent = 'Esta orden está cancelada. Solo consulta.';
+        aviso.classList.remove('hidden');
+    } else {
+        aviso.classList.add('hidden');
+    }
+
+    const tbody = document.getElementById('recItems');
+    tbody.innerHTML = items.map((it, i) => {
+        const existe = it.producto_existe !== false;
+        const comprada = !existe ? 0 : (it.cantidad_comprada !== null ? it.cantidad_comprada : it.cantidad_solicitada);
+        const editableFila = editable && existe;
+        const unidad = escOrden(it.unidad || 'uds');
+        return `
+        <tr class="border-t" style="border-color:#f3f0e8;">
+            <td class="px-4 py-3">
+                <p class="font-bold ${existe ? '' : 'line-through text-gray-400'}" style="color:${existe ? '#1c2b16' : ''};">${escOrden(it.nombre)}</p>
+                ${existe ? '' : '<span class="inline-block mt-0.5 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style="background:#fee2e2; color:#991b1b;">Producto eliminado</span>'}
+                <p class="text-[11px]" style="color:#9a9a8a;">${unidad}</p>
+                <input type="hidden" name="items[${i}][producto_id]" value="${it.producto_id}">
+            </td>
+            <td class="px-4 py-3 text-center">
+                <div class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg font-extrabold" style="background:#f3f0e8; color:#5a5a4f;" title="La cantidad solicitada no se puede editar">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    <span data-solicitada="${i}">${it.cantidad_solicitada}</span>
+                </div>
+            </td>
+            <td class="px-4 py-3 text-center">
+                <input type="number" name="items[${i}][cantidad_comprada]" value="${comprada}" min="0" max="9999999" step="1" required
+                       ${editable ? '' : 'disabled'} ${editable && !existe ? 'readonly title="Este producto fue eliminado: no se le puede dar entrada"' : ''}
+                       data-comprada="${i}"
+                       onkeydown="if(['e','E','+','-','.'].includes(event.key)) event.preventDefault();"
+                       oninput="this.value = this.value.replace(/\D/g, ''); recalcularRecepcion();"
+                       class="w-24 px-3 py-2 rounded-lg border text-center font-extrabold outline-none ${editableFila ? 'bg-white' : 'bg-gray-100 text-gray-400'}"
+                       style="border-color:#bbf7d0;">
+            </td>
+            <td class="px-4 py-3 text-center font-extrabold" data-diferencia="${i}" data-eliminado="${existe ? '' : '1'}">0</td>
+        </tr>`;
+    }).join('');
+
+    document.getElementById('recCamposRecepcion').classList.toggle('hidden', !editable);
+    document.getElementById('recFechaRecepcion').disabled = !editable;
+    document.getElementById('recBtnRegistrar').classList.toggle('hidden', !editable);
+
+    recalcularRecepcion();
+    const m = document.getElementById('modalRecepcion');
+    m.classList.remove('hidden');
+    m.classList.add('flex');
+    document.body.style.overflow = 'hidden';
+}
+
+function recalcularRecepcion() {
+    let totSol = 0, totCom = 0;
+    document.querySelectorAll('[data-solicitada]').forEach(el => {
+        const i = el.dataset.solicitada;
+        const sol = parseInt(el.textContent) || 0;
+        const com = parseInt(document.querySelector(`[data-comprada="${i}"]`).value) || 0;
+        const dif = com - sol;
+        const celda = document.querySelector(`[data-diferencia="${i}"]`);
+        if (celda.dataset.eliminado) { celda.textContent = '—'; celda.style.color = '#9a9a8a'; totSol += sol; totCom += com; return; }
+        celda.textContent = dif === 0 ? 'Completo' : (dif > 0 ? `+${dif}` : dif);
+        celda.style.color = dif === 0 ? '#16a34a' : (dif < 0 ? '#d97706' : '#2563eb');
+        totSol += sol; totCom += com;
+    });
+    const dif = totCom - totSol;
+    document.getElementById('recTotalSolicitado').textContent = totSol;
+    document.getElementById('recTotalComprado').textContent = totCom;
+    const td = document.getElementById('recTotalDiferencia');
+    td.textContent = dif === 0 ? '0' : (dif > 0 ? `+${dif}` : dif);
+    td.style.color = dif === 0 ? '#16a34a' : (dif < 0 ? '#d97706' : '#2563eb');
+}
+
+function cerrarRecepcion() {
+    const m = document.getElementById('modalRecepcion');
+    m.classList.add('hidden');
+    m.classList.remove('flex');
+    document.body.style.overflow = '';
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarRecepcion(); });
 </script>
 </x-superadmin-layout>
 

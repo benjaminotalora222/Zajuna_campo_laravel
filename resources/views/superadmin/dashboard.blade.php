@@ -18,16 +18,6 @@
             </p>
         </div>
 
-        @if(($stats['alertas'] ?? 0) > 0)
-        <div class="flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-semibold shadow-sm hover:shadow transition-all duration-300 animate-pulse"
-             style="background:#fff7ed; border-color:#fed7aa; color:#c2410c;">
-            <svg class="w-4 h-4 shrink-0 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
-                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>
-                <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-            </svg>
-            {{ $stats['alertas'] }} alerta{{ $stats['alertas'] != 1 ? 's' : '' }} sin leer
-        </div>
-        @endif
     </div>
 
     {{-- ── KPI CARDS ──────────────────────────────────────────────── --}}
@@ -195,63 +185,75 @@
         </div>
 
         {{-- Alertas recientes --}}
+        @php
+            // Cada alerta se resume en: nombre, etiqueta corta y un dato clave
+            $resumirAlerta = function ($a) {
+                $m = trim(preg_replace('/^[^\p{L}#]+/u', '', (string) $a->mensaje));
+                if (preg_match('/^Stock mínimo en (.+?) \((\d+)\/(\d+)\)/u', $m, $x)) {
+                    return ['titulo' => $x[1], 'etiqueta' => 'Stock bajo', 'dato' => "Hay {$x[2]} · mínimo {$x[3]}", 'tono' => 'amarillo', 'icono' => 'caja'];
+                }
+                if (preg_match('/^Tarea vencida: (.+) \((.+)\)$/u', $m, $x)) {
+                    return ['titulo' => $x[1], 'etiqueta' => 'Vencida', 'dato' => $x[2], 'tono' => 'rojo', 'icono' => 'reloj'];
+                }
+                if (preg_match('/^Tarea por vencer: (.+) \((.+)\)$/u', $m, $x)) {
+                    return ['titulo' => $x[1], 'etiqueta' => 'Por vencer', 'dato' => $x[2], 'tono' => 'amarillo', 'icono' => 'reloj'];
+                }
+                if (preg_match('/orden de pedido #(\S+) quedó pendiente/u', $m, $x)) {
+                    return ['titulo' => 'Orden ' . $x[1], 'etiqueta' => 'Sin enviar', 'dato' => 'Revisa el correo del proveedor', 'tono' => 'rojo', 'icono' => 'correo'];
+                }
+                return ['titulo' => \Illuminate\Support\Str::limit($m, 38), 'etiqueta' => 'Aviso', 'dato' => '', 'tono' => 'morado', 'icono' => 'aviso'];
+            };
+            $tonos = [
+                'amarillo' => ['bg' => '#fef3c7', 'color' => '#b45309'],
+                'rojo'     => ['bg' => '#fee2e2', 'color' => '#dc2626'],
+                'morado'   => ['bg' => '#f3e8ff', 'color' => '#71277a'],
+            ];
+            $iconos = [
+                'caja'   => '<path d="M21 8l-9-5-9 5 9 5 9-5Z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
+                'reloj'  => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+                'correo' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+                'aviso'  => '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+            ];
+            // Una sola alerta por producto o tarea (la más reciente)
+            $listaAlertas = collect($alertas ?? [])
+                ->map(fn($a) => [$a, $resumirAlerta($a)])
+                ->unique(fn($par) => $par[1]['etiqueta'] . '|' . $par[1]['titulo']);
+        @endphp
         <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 transition-all duration-300 hover:shadow-md dash-item" style="animation-delay: 400ms;">
-            <div class="flex items-center justify-between mb-5">
+            <div class="flex items-center justify-between mb-3">
                 <h2 class="text-sm font-bold" style="color:#1c2b16;">Alertas recientes</h2>
                 @if(($stats['alertas'] ?? 0) > 0)
-                <span class="text-xs font-bold px-2 py-0.5 rounded-full animate-bounce" style="background:#fef3c7; color:#c2410c;">
-                    {{ $stats['alertas'] }} nuevas
-                </span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full" style="background:#f3f0e8; color:#5a5a4f;">{{ $stats['alertas'] }}</span>
                 @endif
             </div>
-            @forelse($alertas ?? [] as $a)
-            @php
-                $bgIcon = match($a->tipo ?? '') {
-                    'tarea_vencida' => '#fee2e2',
-                    'tarea_proxima' => '#fef3c7',
-                    'vencimiento'   => '#fee2e2',
-                    'stock'         => '#fef3c7',
-                    default         => '#f3e8ff',
-                };
-                $colorIcon = match($a->tipo ?? '') {
-                    'tarea_vencida' => '#ef4444',
-                    'tarea_proxima' => '#d97706',
-                    'vencimiento'   => '#ef4444',
-                    'stock'         => '#d97706',
-                    default         => '#71277a',
-                };
-            @endphp
-            <div class="flex gap-3 mb-3.5 last:mb-0 p-1.5 rounded-xl hover:bg-gray-50 transition-all duration-200">
-                <span class="mt-0.5 w-7 h-7 rounded-lg flex items-center justify-center shrink-0 shadow-xs"
-                      style="background:{{ $bgIcon }};">
-                    <svg class="w-3.5 h-3.5" style="color:{{ $colorIcon }};"
-                         fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>
-                        <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-                    </svg>
-                </span>
-                <div class="flex-1 min-w-0">
-                    @if(!empty($a->link))
-                        <a href="{{ $a->link }}" class="text-xs font-semibold leading-snug truncate hover:underline hover:text-purple-700 block">
-                            {{ $a->mensaje }}
-                        </a>
-                    @else
-                        <p class="text-xs font-semibold leading-snug truncate">{{ $a->mensaje }}</p>
-                    @endif
-                    <p class="text-[11px] mt-0.5 font-mono" style="color:#9a9a8a;">
-                        {{ $a->fechaGeneracion ? \Carbon\Carbon::parse($a->fechaGeneracion)->diffForHumans() : '—' }}
-                    </p>
-                </div>
-            </div>
+            <div class="divide-y" style="border-color:#f3f0e8;">
+            @forelse($listaAlertas as [$a, $r])
+                @php $t = $tonos[$r['tono']]; @endphp
+                <a @if(!empty($a->link)) href="{{ $a->link }}" @endif
+                   class="flex items-center gap-3 py-2.5 {{ !empty($a->link) ? 'hover:bg-gray-50 cursor-pointer' : '' }} -mx-2 px-2 rounded-lg transition-colors" style="border-color:#f3f0e8;">
+                    <span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style="background:{{ $t['bg'] }};">
+                        <svg class="w-4 h-4" style="color:{{ $t['color'] }};" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">{!! $iconos[$r['icono']] !!}</svg>
+                    </span>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-sm font-semibold truncate" style="color:#1c2b16;" title="{{ $r['titulo'] }}">{{ $r['titulo'] }}</p>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0" style="background:{{ $t['bg'] }}; color:{{ $t['color'] }};">{{ $r['etiqueta'] }}</span>
+                        </div>
+                        <p class="text-[11px] mt-0.5 truncate" style="color:#9a9a8a;">
+                            @if($r['dato']){{ $r['dato'] }} · @endif{{ $a->fechaGeneracion ? \Carbon\Carbon::parse($a->fechaGeneracion)->locale('es')->diffForHumans() : '' }}
+                        </p>
+                    </div>
+                </a>
             @empty
-            <div class="flex flex-col items-center justify-center py-6 text-center" style="color:#9a9a8a;">
-                <svg class="w-10 h-10 mb-2 opacity-30" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-                    <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-                </svg>
-                <p class="text-xs">Sin alertas pendientes</p>
-            </div>
+                <div class="flex flex-col items-center justify-center py-6 text-center" style="color:#9a9a8a;">
+                    <svg class="w-10 h-10 mb-2 opacity-30" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                    </svg>
+                    <p class="text-xs">Sin alertas pendientes</p>
+                </div>
             @endforelse
+            </div>
         </div>
 
     </div>

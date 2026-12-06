@@ -326,5 +326,8 @@
 
 @include('partials.name-field-guards')
 
+@include('partials.select-buscable')
+@include('partials.confirmar-salida')
+
 </body>
 </html>

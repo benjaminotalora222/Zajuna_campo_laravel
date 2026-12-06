@@ -111,6 +111,10 @@
         <div class="lbl">Cumplimiento</div>
         <div class="val blue">{{ $stats['tasaCierre'] }}%</div>
     </div>
+    <div class="kpi">
+        <div class="lbl">Participantes</div>
+        <div class="val blue">{{ number_format($stats['participantes'] ?? 0, 0, ',', '.') }}</div>
+    </div>
 </div>
 
 {{-- ══ RESUMEN ESPACIOS ══ --}}

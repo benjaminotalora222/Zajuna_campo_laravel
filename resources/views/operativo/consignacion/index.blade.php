@@ -126,8 +126,15 @@
                     <option value="agotado"        @selected(request('estado') === 'agotado')>Agotado</option>
                 </select>
             </div>
+            <div class="min-w-[190px]">
+                <label class="block text-xs font-semibold mb-1.5" style="color:#5a5a4f;">Ordenar por</label>
+                <select name="orden" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                    <option value="">Orden normal</option>
+                    <option value="permanencia" @selected(request('orden') === 'permanencia')>Más tiempo en inventario</option>
+                </select>
+            </div>
             <button type="submit" class="px-5 py-2.5 rounded-xl font-bold text-sm text-white hover:opacity-90" style="background:#39a900;">Filtrar</button>
-            @if(request()->hasAny(['search','proveedor_id','estado']))
+            @if(request()->hasAny(['search','proveedor_id','estado','orden']))
                 <a href="{{ route('operativo.consignacion.index') }}" class="px-5 py-2.5 rounded-xl font-bold text-sm border hover:bg-gray-50" style="border-color:#e7e0cc; color:#5a5a4f;">Limpiar</a>
             @endif
         </form>
@@ -135,7 +142,12 @@
 
     {{-- TABLA --}}
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-        @if($productos->isEmpty())
+        @if($productos->isEmpty() && request('proveedor_id') && ($provSinProductos = $proveedores->firstWhere('id', (int) request('proveedor_id'))))
+            <div class="py-16 text-center" style="color:#9a9a8a;">
+                <p class="text-sm font-semibold">El proveedor {{ $provSinProductos->nombre }} no tiene productos registrados{{ request()->hasAny(['search','estado','stock']) && (request('search') || request('estado') || request('stock')) ? ' con los filtros aplicados' : '' }}.</p>
+                <p class="text-xs mt-1">Prueba con otro proveedor o quita los filtros.</p>
+            </div>
+        @elseif($productos->isEmpty())
             <div class="py-16 text-center" style="color:#9a9a8a;">
                 <svg class="w-12 h-12 mx-auto mb-3 opacity-30" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                     <rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>
@@ -152,6 +164,7 @@
                         <th class="text-left px-4 py-4 text-xs font-bold uppercase tracking-wider" style="color:#9a9a8a;">Proveedor</th>
                         <th class="text-right px-4 py-4 text-xs font-bold uppercase tracking-wider" style="color:#9a9a8a;">Stock Total</th>
                         <th class="text-left px-4 py-4 text-xs font-bold uppercase tracking-wider" style="color:#9a9a8a;">Lote próx. vencer</th>
+                            <th class="text-left px-4 py-4 text-xs font-bold uppercase tracking-wider" style="color:#9a9a8a;">Tiempo en inventario</th>
                         <th class="text-left px-4 py-4 text-xs font-bold uppercase tracking-wider" style="color:#9a9a8a;">Estado</th>
                         <th class="text-right px-6 py-4 text-xs font-bold uppercase tracking-wider" style="color:#9a9a8a;">Acciones</th>
                     </tr>
@@ -225,6 +238,7 @@
                                 <span style="color:#9a9a8a;">—</span>
                             @endif
                         </td>
+                            @include('partials.permanencia-celda', ['producto' => $p, 'clase' => 'px-4 py-4'])
                         <td class="px-4 py-4">
                             <div class="flex flex-col gap-1 items-start">
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold"

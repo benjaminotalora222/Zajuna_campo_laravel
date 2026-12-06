@@ -49,7 +49,15 @@ class ActividadController extends Controller
         $proyectos   = ProyectoInvestigacion::orderBy('nombre')->get();
         $usuarios    = User::where('activo', true)->orderBy('name')->get();
 
-        return view('superadmin.actividades.index', compact('actividades', 'proyectos', 'usuarios'));
+        // Dashboard de participación (HU ADM-010)
+        $anio = (int) $request->input('anio', now()->year);
+        if ($anio < 2000 || $anio > now()->year + 1) $anio = now()->year;
+        $mes  = (int) $request->input('mes') ?: null;
+        if ($mes !== null && ($mes < 1 || $mes > 12)) $mes = null;
+        $tipo = array_key_exists((string) $request->input('tipo_actividad'), Actividad::TIPOS) ? $request->input('tipo_actividad') : null;
+        $resumen = Actividad::resumenParticipacion($anio, $mes, $tipo);
+
+        return view('superadmin.actividades.index', compact('actividades', 'proyectos', 'usuarios', 'resumen'));
     }
 
     public function store(Request $request)
@@ -68,20 +76,18 @@ class ActividadController extends Controller
             'fecha_hora.after_or_equal'  => 'La fecha y hora no puede ser en el pasado.',
         ];
 
-        $data = $request->validate([
+        $data = $request->validate(Actividad::reglasEjecucion($request) + [
             'tema'           => ['required', 'string', 'min:3', 'max:255', 'regex:/^\p{L}/u'],
             'descripcion'    => 'nullable|string|max:1000',
-            'tipo'           => 'nullable|string|max:100',
             'proyecto_id'    => 'nullable|exists:proyectoinvestigacion,id',
             'responsable_id' => 'nullable|exists:users,id',
             'progreso'       => 'nullable|integer|min:0|max:100',
             'estado'         => 'required|in:pendiente,en_ejecucion,finalizado,pausado',
             'fecha_limite'   => 'nullable|date|after_or_equal:today',
-            'fecha_hora'     => 'nullable|date|after_or_equal:today',
             'documento'      => 'nullable|file|max:20480',
             'documentos'     => 'nullable|array',
             'documentos.*'   => 'nullable|file|max:20480',
-        ], $messages);
+        ], Actividad::mensajesEjecucion() + $messages);
 
         $docs = [];
         if ($request->hasFile('documentos')) {
@@ -112,6 +118,7 @@ class ActividadController extends Controller
             $data['documento_nombre'] = null;
         }
 
+        $data = Actividad::completarEjecucion($request, $data);
         Actividad::create($data);
 
         LogAuditoria::registrar('Actividades', 'Creación', "Se creó la actividad: {$data['tema']}");
@@ -134,22 +141,20 @@ class ActividadController extends Controller
             'progreso.max'     => 'El progreso no puede superar el 100%.',
         ];
 
-        $data = $request->validate([
+        $data = $request->validate(Actividad::reglasEjecucion($request) + [
             'tema'            => ['required', 'string', 'min:3', 'max:255', 'regex:/^\p{L}/u'],
             'descripcion'     => 'nullable|string|max:1000',
-            'tipo'            => 'nullable|string|max:100',
             'proyecto_id'     => 'nullable|exists:proyectoinvestigacion,id',
             'responsable_id'  => 'nullable|exists:users,id',
             'progreso'        => 'nullable|integer|min:0|max:100',
             'estado'          => 'required|in:pendiente,en_ejecucion,finalizado,pausado',
             'fecha_limite'    => 'nullable|date',
-            'fecha_hora'      => 'nullable|date',
             'documento'       => 'nullable|file|max:20480',
             'documentos'      => 'nullable|array',
             'documentos.*'    => 'nullable|file|max:20480',
             'eliminar_docs'   => 'nullable|array',
             'eliminar_docs.*' => 'nullable|string',
-        ], $messages);
+        ], Actividad::mensajesEjecucion() + $messages);
 
         // Documentos existentes
         $docs = $actividad->documentos ?? [];
@@ -205,6 +210,7 @@ class ActividadController extends Controller
             $data['documento_nombre'] = null;
         }
 
+        $data = Actividad::completarEjecucion($request, $data, $actividad);
         $actividad->update($data);
 
         LogAuditoria::registrar('Actividades', 'Actualización', "Se actualizó la actividad: {$actividad->tema}");
@@ -226,6 +232,7 @@ class ActividadController extends Controller
             }
         }
 
+        $actividad->borrarArchivosEjecucion();
         $actividad->delete();
         LogAuditoria::registrar('Actividades', 'Eliminación', "Se eliminó la actividad: {$actividad->tema}");
 

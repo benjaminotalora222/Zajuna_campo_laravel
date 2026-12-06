@@ -170,6 +170,22 @@
             <span class="sidebar-label">Productos</span>
         </a>
 
+        {{-- Movimientos (submódulo de Productos: entradas y salidas) --}}
+        @php $isMovimientos = request()->routeIs('superadmin.movimientos.*'); @endphp
+        <a href="{{ route('superadmin.movimientos.index') }}"
+           class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition relative group
+                  {{ $isMovimientos ? 'bg-zdorado text-gray-900 font-bold shadow-xs' : 'text-gray-800 font-semibold hover:bg-purple-50/70 hover:text-zmorado' }}"
+           title="Movimientos (entradas y salidas)">
+            @if($isMovimientos)
+                <span class="absolute -left-3 top-1/2 -translate-y-1/2 w-1.5 h-6 bg-zdorado rounded-r"></span>
+            @endif
+            <svg class="w-[19px] h-[19px] stroke-current fill-none stroke-2 shrink-0 {{ $isMovimientos ? 'text-gray-900' : 'text-zmorado' }}" viewBox="0 0 24 24">
+                <path d="M7 4v16M7 4 3 8M7 4l4 4"/>
+                <path d="M17 20V4M17 20l-4-4M17 20l4-4"/>
+            </svg>
+            <span class="sidebar-label">Movimientos</span>
+        </a>
+
         {{-- Categorías --}}
         @php $isCategorias = request()->routeIs('superadmin.categorias.*'); @endphp
         <a href="{{ route('superadmin.categorias.index') }}"
@@ -470,5 +486,7 @@
 
 @include('partials.name-field-guards')
 
+@include('partials.select-buscable')
+@include('partials.confirmar-salida')
 </body>
 </html>

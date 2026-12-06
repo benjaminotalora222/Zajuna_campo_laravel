@@ -49,6 +49,14 @@ $nombresMesArr = [1=>'Enero',2=>'Febrero',3=>'Marzo',4=>'Abril',5=>'Mayo',6=>'Ju
         </div>
     </div>
 
+
+    @if(session('error'))
+    <div class="flex items-center gap-3 px-4 py-3 rounded-xl mb-6 text-sm font-semibold"
+         style="background:#fef2f2; border:1px solid #fca5a5; color:#991b1b;">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+        {{ session('error') }}
+    </div>
+    @endif
     {{-- KPIs --}}
     <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-6">
         {{-- Ventas Totales --}}
@@ -122,6 +130,15 @@ $nombresMesArr = [1=>'Enero',2=>'Febrero',3=>'Marzo',4=>'Abril',5=>'Mayo',6=>'Ju
         </div>
     </div>
 
+    {{-- PESTAÑAS DEL MÓDULO --}}
+    @php $pestanaActiva = in_array(request('pestana'), ['graficas', 'generar'], true) ? request('pestana') : 'graficas'; @endphp
+    @include('partials.pestanas-modulo', ['pestanas' => [
+        'graficas' => ['label' => 'Gráficas', 'icono' => '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>'],
+        'generar'  => ['label' => 'Generar reportes (PDF / Excel)', 'icono' => '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/>'],
+    ], 'activa' => $pestanaActiva])
+
+    {{-- ══ PESTAÑA: GRÁFICAS (fila 1) ══ --}}
+    <div data-panel-pestana="graficas" class="{{ $pestanaActiva === 'graficas' ? '' : 'hidden' }}">
     {{-- GRÁFICAS FILA 1 --}}
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
 
@@ -197,6 +214,10 @@ $nombresMesArr = [1=>'Enero',2=>'Febrero',3=>'Marzo',4=>'Abril',5=>'Mayo',6=>'Ju
         </div>
     </div>
 
+    </div>
+
+    {{-- ══ PESTAÑA: GENERAR REPORTES ══ --}}
+    <div data-panel-pestana="generar" class="{{ $pestanaActiva === 'generar' ? '' : 'hidden' }}">
     {{-- GENERADOR DE REPORTES PDF --}}
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-5">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-4">
@@ -357,6 +378,10 @@ $nombresMesArr = [1=>'Enero',2=>'Febrero',3=>'Marzo',4=>'Abril',5=>'Mayo',6=>'Ju
         </form>
     </div>
 
+    </div>
+
+    {{-- ══ PESTAÑA: GRÁFICAS (fila 2) ══ --}}
+    <div data-panel-pestana="graficas" class="{{ $pestanaActiva === 'graficas' ? '' : 'hidden' }}">
     {{-- FILA 2 --}}    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
 
         {{-- Ventas por Categoría --}}
@@ -553,6 +578,7 @@ $nombresMesArr = [1=>'Enero',2=>'Febrero',3=>'Marzo',4=>'Abril',5=>'Mayo',6=>'Ju
                 Los datos se actualizan automáticamente cada 24 horas.
             </p>
         </div>
+    </div>
     </div>
 
 <script>

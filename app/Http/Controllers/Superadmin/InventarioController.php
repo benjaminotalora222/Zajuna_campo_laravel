@@ -50,6 +50,8 @@ class InventarioController extends Controller
             );
         }
 
+        $query->conPermanencia($request->input('orden') === 'permanencia');
+
         $productos   = $query->paginate(10)->withQueryString();
         $proveedores = Proveedor::orderBy('nombre')->get(['id', 'nombre']);
 

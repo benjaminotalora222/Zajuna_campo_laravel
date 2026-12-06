@@ -40,6 +40,14 @@
         </div>
     </div>
 
+
+    @if(session('error'))
+    <div class="flex items-center gap-3 px-4 py-3 rounded-xl mb-6 text-sm font-semibold"
+         style="background:#fef2f2; border:1px solid #fca5a5; color:#991b1b;">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+        {{ session('error') }}
+    </div>
+    @endif
     {{-- ALERTA --}}
     @if(session('success'))
     <div class="flex items-center gap-3 px-4 py-3 rounded-xl mb-6 text-sm font-semibold"
@@ -127,6 +135,31 @@
                         </div>
                         @if($act->descripcion)
                             <p class="text-xs mt-0.5 line-clamp-2" style="color:#9a9a8a;">{{ $act->descripcion }}</p>
+                        @endif
+                        <div class="flex flex-wrap gap-1 mt-1.5">
+                            @if($act->tipo && isset(\App\Models\Actividad::TIPOS[$act->tipo]))
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:#f5f3ff; color:#71277a;">{{ \App\Models\Actividad::TIPOS[$act->tipo] }}</span>
+                            @endif
+                            @if($act->no_planeada)
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:#fef3c7; color:#92400e;">No planeada</span>
+                            @elseif($act->evento_id)
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:#ecfdf5; color:#166534;">Del cronograma</span>
+                            @endif
+                            @if($act->participantes !== null)
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:#eff6ff; color:#1d4ed8;">{{ number_format($act->participantes) }} participantes</span>
+                            @endif
+                            @if($act->duracion)
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:#f3f4f6; color:#4b5563;">{{ $act->duracion }} min</span>
+                            @endif
+                            @if(count($act->fotos ?? []))
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:#fdf2f8; color:#9d174d;">{{ count($act->fotos) }} foto{{ count($act->fotos) === 1 ? '' : 's' }}</span>
+                            @endif
+                            @if(count($act->asistencia ?? []))
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:#ecfeff; color:#0e7490;">Lista de asistencia</span>
+                            @endif
+                        </div>
+                        @if($act->orientador)
+                            <p class="text-[11px] mt-1" style="color:#5a5a4f;">Orientó: <b>{{ $act->orientador }}</b></p>
                         @endif
                         @php
                             $todosDocs = $act->documentos ?? [];
@@ -310,7 +343,7 @@
 
 {{-- ══ MODAL CREAR / EDITAR ══════════════════════════════════ --}}
 <div id="modalForm" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background:rgba(0,0,0,0.5);">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[95vh] overflow-y-auto" onclick="event.stopPropagation()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[95vh] overflow-y-auto" onclick="event.stopPropagation()">
         <div class="flex items-center justify-between px-7 py-5 border-b sticky top-0 bg-white z-10" style="border-color:#f3f0e8;">
             <h2 id="modalTitle" class="text-lg font-extrabold" style="color:#1c2b16;">Nueva Actividad</h2>
             <button onclick="cerrarModal()" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-gray-100" style="color:#9a9a8a;">
@@ -391,10 +424,58 @@
                            style="border-color:#e7e0cc; background:#fafafa;">
                 </div>
 
+                {{-- ── Datos de la ejecución (tema, duración, participantes, orientador) ── --}}
+                <div class="col-span-2 pt-2">
+                    <p class="text-xs font-extrabold uppercase tracking-wider" style="color:#71277a;">Datos de la ejecución</p>
+                    <p class="text-[11px]" style="color:#9a9a8a;">Si marcas la actividad como <b>Finalizado</b>, debes llenar la fecha, la duración, el orientador y los participantes.</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Tipo de actividad</label>
+                    <select name="tipo" id="inpTipo" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                        <option value="">Sin definir</option>
+                        @foreach(\App\Models\Actividad::TIPOS as $valorTipo => $nombreTipo)
+                            <option value="{{ $valorTipo }}">{{ $nombreTipo }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Fecha en que se realizó</label>
+                    <input type="date" name="fecha_hora" id="inpFechaRealizacion"
+                           class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Duración (minutos)</label>
+                    <input type="number" name="duracion" id="inpDuracion" min="1" max="1440" step="1" placeholder="Ej: 90"
+                           onkeydown="if(['e','E','+','-','.'].includes(event.key)) event.preventDefault();"
+                           class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Número de participantes</label>
+                    <input type="number" name="participantes" id="inpParticipantes" min="0" max="100000" step="1" placeholder="Ej: 25"
+                           onkeydown="if(['e','E','+','-','.'].includes(event.key)) event.preventDefault();"
+                           class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                </div>
+                <div class="col-span-2">
+                    <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Orientador</label>
+                    <input type="text" name="orientador" id="inpOrientador" maxlength="150" placeholder="Nombre de quien dirigió la actividad"
+                           oninput="this.value = this.value.replace(/^[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ]+/, '').replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s\-\.']/g, '')"
+                           class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                </div>
+                <div class="col-span-2" id="wrapNoPlaneada">
+                    <label class="flex items-start gap-3 px-4 py-3 rounded-xl border cursor-pointer" style="border-color:#fde68a; background:#fffdf5;">
+                        <input type="checkbox" name="no_planeada" id="inpNoPlaneada" value="1" class="mt-0.5 w-4 h-4 accent-[#71277a]">
+                        <span>
+                            <span class="block text-sm font-bold" style="color:#1c2b16;">Es una actividad no planeada</span>
+                            <span class="block text-[11px]" style="color:#9a9a8a;">Márcala si la actividad se hizo sin estar en el cronograma.</span>
+                        </span>
+                    </label>
+                    <p id="avisoPlaneada" class="hidden text-[11px] px-1" style="color:#166534;">✓ Esta actividad viene del cronograma, por eso es planeada.</p>
+                </div>
+
                 {{-- Campo para anexar documentos múltiples --}}
                 <div class="col-span-2">
                     <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">
-                        Anexar Documentos o Soportes
+                        Otros documentos o soportes
                         <span class="text-xs font-normal" style="color:#9a9a8a;">(Puedes seleccionar varios archivos: PDF, Word, Excel, imagen o ZIP - máx 20MB c/u)</span>
                     </label>
 
@@ -431,6 +512,46 @@
                         </div>
                         <ul id="nuevosDocsItems" class="space-y-1 max-h-28 overflow-y-auto pr-1 font-medium text-emerald-900"></ul>
                     </div>
+                </div>
+
+                {-- Registro fotográfico --}
+                <div class="col-span-2">
+                    <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">
+                        Registro fotográfico <span class="text-xs font-normal" style="color:#9a9a8a;">(JPG, PNG o WEBP · máx. 10 MB c/u)</span>
+                    </label>
+                    <div id="fotosGuardadosWrap" class="hidden mb-2">
+                        <div id="fotosGuardadosList" class="flex flex-wrap gap-2"></div>
+                        <div id="fotosEliminarInputs"></div>
+                    </div>
+                    <label class="flex items-center gap-3 px-4 py-3 rounded-xl border border-dashed cursor-pointer hover:border-[#39a900] transition"
+                           style="border-color:#d4cfc0; background:#fafafa;">
+                        <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:#faf5ff; color:#71277a;">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8 5l1.5-2h5L16 5"/></svg>
+                        </div>
+                        <p id="fotosSeleccion" class="flex-1 min-w-0 text-xs font-semibold truncate" style="color:#1c2b16;">Haz clic para elegir los archivos</p>
+                        <input type="file" name="fotos[]" id="inp_fotos" multiple accept="image/jpeg,image/png,image/webp" class="hidden"
+                               onchange="document.getElementById('fotosSeleccion').textContent = this.files.length ? this.files.length + ' archivo(s) listo(s) para subir' : 'Haz clic para elegir los archivos'">
+                    </label>
+                </div>
+
+                {-- Lista de asistencia escaneada --}
+                <div class="col-span-2">
+                    <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">
+                        Lista de asistencia escaneada <span class="text-xs font-normal" style="color:#9a9a8a;">(PDF, imagen, Word o Excel · máx. 20 MB c/u)</span>
+                    </label>
+                    <div id="asistenciaGuardadosWrap" class="hidden mb-2">
+                        <div id="asistenciaGuardadosList" class="flex flex-wrap gap-2"></div>
+                        <div id="asistenciaEliminarInputs"></div>
+                    </div>
+                    <label class="flex items-center gap-3 px-4 py-3 rounded-xl border border-dashed cursor-pointer hover:border-[#39a900] transition"
+                           style="border-color:#d4cfc0; background:#fafafa;">
+                        <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:#faf5ff; color:#71277a;">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg>
+                        </div>
+                        <p id="asistenciaSeleccion" class="flex-1 min-w-0 text-xs font-semibold truncate" style="color:#1c2b16;">Haz clic para elegir los archivos</p>
+                        <input type="file" name="asistencia[]" id="inp_asistencia" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx" class="hidden"
+                               onchange="document.getElementById('asistenciaSeleccion').textContent = this.files.length ? this.files.length + ' archivo(s) listo(s) para subir' : 'Haz clic para elegir los archivos'">
+                    </label>
                 </div>
             </div>
 
@@ -591,6 +712,66 @@ function marcarEliminarDoc(path, idx) {
     item.appendChild(span);
 }
 
+// ── Fotos y lista de asistencia guardadas ─────────────────────
+function pintarArchivosGuardados(campo, archivos) {
+    const wrap = document.getElementById(campo + 'GuardadosWrap');
+    const list = document.getElementById(campo + 'GuardadosList');
+    document.getElementById(campo + 'EliminarInputs').innerHTML = '';
+    list.innerHTML = '';
+    wrap.classList.toggle('hidden', !archivos || archivos.length === 0);
+    (archivos || []).forEach((a, i) => {
+        const esImagen = /\.(jpe?g|png|webp)$/i.test(a.path);
+        const item = document.createElement('div');
+        item.id = campo + 'Item_' + i;
+        item.className = 'relative group rounded-xl border overflow-hidden text-[11px]';
+        item.style.borderColor = '#e2e8f0';
+        const enlace = document.createElement('a');
+        enlace.href = '/storage/' + a.path;
+        enlace.target = '_blank';
+        enlace.title = a.nombre;
+        if (esImagen) {
+            enlace.innerHTML = '<img src="/storage/' + a.path + '" class="w-20 h-20 object-cover">';
+        } else {
+            enlace.className = 'flex items-center gap-1.5 px-3 py-2 font-semibold max-w-[200px]';
+            enlace.style.color = '#71277a';
+            enlace.textContent = '📄 ' + a.nombre;
+        }
+        const quitar = document.createElement('button');
+        quitar.type = 'button';
+        quitar.title = 'Quitar';
+        quitar.className = 'absolute top-1 right-1 w-5 h-5 rounded-full bg-white/90 text-red-600 font-bold leading-none shadow';
+        quitar.textContent = '×';
+        quitar.onclick = () => {
+            const h = document.createElement('input');
+            h.type = 'hidden'; h.name = 'eliminar_' + campo + '[]'; h.value = a.path;
+            document.getElementById(campo + 'EliminarInputs').appendChild(h);
+            item.style.opacity = '0.35';
+            quitar.remove();
+        };
+        item.appendChild(enlace);
+        item.appendChild(quitar);
+        list.appendChild(item);
+    });
+}
+
+function llenarDatosEjecucion(act) {
+    act = act || {};
+    document.getElementById('inpTipo').value             = act.tipo || '';
+    document.getElementById('inpFechaRealizacion').value = act.fecha_hora ? act.fecha_hora.substring(0, 10) : '';
+    document.getElementById('inpDuracion').value         = act.duracion || '';
+    document.getElementById('inpParticipantes').value    = (act.participantes ?? '') === null ? '' : (act.participantes ?? '');
+    document.getElementById('inpOrientador').value       = act.orientador || '';
+    const delCronograma = !!act.evento_id;
+    document.getElementById('inpNoPlaneada').checked     = !delCronograma && !!act.no_planeada;
+    document.getElementById('inpNoPlaneada').closest('label').classList.toggle('hidden', delCronograma);
+    document.getElementById('avisoPlaneada').classList.toggle('hidden', !delCronograma);
+    ['fotos', 'asistencia'].forEach(c => {
+        document.getElementById('inp_' + c).value = '';
+        document.getElementById(c + 'Seleccion').textContent = 'Haz clic para elegir los archivos';
+        pintarArchivosGuardados(c, act[c] || []);
+    });
+}
+
 function abrirModalCrear() {
     document.getElementById('modalTitle').textContent  = 'Nueva Actividad';
     document.getElementById('btnGuardar').textContent  = 'Crear actividad';
@@ -608,6 +789,7 @@ function abrirModalCrear() {
     document.getElementById('docActualesWrap').classList.add('hidden');
     document.getElementById('docActualesList').innerHTML = '';
     document.getElementById('inputsEliminarDocs').innerHTML = '';
+    llenarDatosEjecucion(null);
     abrirModal('modalForm');
 }
 
@@ -635,6 +817,7 @@ function abrirModalEditar(act) {
         }];
     }
     renderDocsGuardados(docs);
+    llenarDatosEjecucion(act);
 
     abrirModal('modalForm');
 }
@@ -656,7 +839,18 @@ function confirmarEliminar(id) {
 }
 
 @if($errors->any())
-    document.addEventListener('DOMContentLoaded', () => abrirModalCrear());
+    document.addEventListener('DOMContentLoaded', () => {
+        abrirModalCrear();
+        const previo = @json(old());
+        ['tema', 'descripcion', 'proyecto_id', 'responsable_id', 'estado', 'progreso', 'fecha_limite'].forEach(c => {
+            const el = document.querySelector('#formActividad [name="' + c + '"]');
+            if (el && previo[c] !== undefined && previo[c] !== null) el.value = previo[c];
+        });
+        llenarDatosEjecucion({
+            tipo: previo.tipo, fecha_hora: previo.fecha_hora, duracion: previo.duracion,
+            participantes: previo.participantes, orientador: previo.orientador, no_planeada: previo.no_planeada,
+        });
+    });
 @endif
 </script>
 

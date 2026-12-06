@@ -19,6 +19,11 @@ class Proveedor extends Model
         return $this->hasMany(Producto::class, 'proveedor_id');
     }
 
+    public function contactos()
+    {
+        return $this->hasMany(ProveedorContacto::class, 'proveedor_id')->orderBy('id');
+    }
+
     public function user()
     {
         return $this->hasOne(User::class, 'proveedor_id');

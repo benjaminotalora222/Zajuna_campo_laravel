@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\LogAuditoria;
 use App\Models\OrdenPedido;
 use App\Models\Proveedor;
+use App\Models\ProveedorContacto;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,11 +21,59 @@ class ProveedorController extends Controller
         if (auth()->user()->role_id !== 1) abort(403);
     }
 
+    /** Reglas de validación de las filas de contactos del proveedor. */
+    private function reglasContactos(): array
+    {
+        return [
+            'contactos'                    => ['nullable', 'array', 'max:20'],
+            'contactos.*.tipo_documento'   => ['required', 'string', 'in:' . implode(',', array_keys(ProveedorContacto::TIPOS_DOCUMENTO))],
+            'contactos.*.numero_documento' => ['required', 'string', 'min:3', 'max:20', 'regex:/^[A-Za-z0-9\-]+$/', 'distinct'],
+            'contactos.*.nombre'           => ['required', 'string', 'min:3', 'max:150', 'regex:/^\p{L}[\p{L}\s\-\.\']*$/u'],
+            'contactos.*.telefono'         => ['required', 'string', 'min:7', 'max:10', 'regex:/^[0-9]+$/'],
+        ];
+    }
+
+    private function mensajesContactos(): array
+    {
+        return [
+            'contactos.max'                         => 'Puedes registrar máximo 20 contactos por proveedor.',
+            'contactos.*.tipo_documento.required'   => 'Selecciona el tipo de documento de cada contacto.',
+            'contactos.*.tipo_documento.in'         => 'El tipo de documento de un contacto no es válido.',
+            'contactos.*.numero_documento.required' => 'El número de documento de cada contacto es obligatorio.',
+            'contactos.*.numero_documento.min'      => 'El número de documento debe tener al menos 3 caracteres.',
+            'contactos.*.numero_documento.max'      => 'El número de documento no puede superar 20 caracteres.',
+            'contactos.*.numero_documento.regex'    => 'El número de documento solo puede tener letras, números y guiones.',
+            'contactos.*.numero_documento.distinct' => 'Hay contactos con el mismo número de documento.',
+            'contactos.*.nombre.required'           => 'El nombre de cada contacto es obligatorio.',
+            'contactos.*.nombre.min'                => 'El nombre del contacto debe tener al menos 3 caracteres.',
+            'contactos.*.nombre.regex'              => 'El nombre del contacto solo debe contener letras.',
+            'contactos.*.telefono.required'         => 'El teléfono de cada contacto es obligatorio.',
+            'contactos.*.telefono.min'              => 'El teléfono del contacto debe tener al menos 7 números.',
+            'contactos.*.telefono.max'              => 'El teléfono del contacto no puede superar 10 números.',
+            'contactos.*.telefono.regex'            => 'El teléfono del contacto solo debe contener números.',
+        ];
+    }
+
+    /** Reemplaza los contactos del proveedor por las filas enviadas en el formulario. */
+    private function guardarContactos(Proveedor $proveedor, Request $request): void
+    {
+        $proveedor->contactos()->delete();
+
+        foreach (array_values($request->input('contactos', [])) as $c) {
+            $proveedor->contactos()->create([
+                'tipo_documento'   => $c['tipo_documento'],
+                'numero_documento' => strtoupper(trim($c['numero_documento'])),
+                'nombre'           => trim($c['nombre']),
+                'telefono'         => trim($c['telefono']),
+            ]);
+        }
+    }
+
     public function index(Request $request)
     {
         $this->soloSuperadmin();
 
-        $query = Proveedor::with('user')->latest();
+        $query = Proveedor::with(['user', 'contactos'])->latest();
 
         if ($search = $request->input('search')) {
             $query->where(function ($q) use ($search) {
@@ -83,7 +132,7 @@ class ProveedorController extends Controller
             'estado'                => 'boolean',
             'user_name'             => ['nullable', 'string', 'min:3', 'max:255', 'regex:/^\p{L}[\p{L}\s\-\.\'\(\)]*$/u'],
             'password'              => ['required', 'confirmed', Rules\Password::defaults()],
-        ], $messages);
+        ] + $this->reglasContactos(), $messages + $this->mensajesContactos());
 
         DB::transaction(function () use ($request) {
             $codigo = $request->filled('codigo')
@@ -105,6 +154,8 @@ class ProveedorController extends Controller
                 'telefono_secundario' => $request->filled('telefono_secundario') ? $request->input('telefono_secundario') : null,
                 'estado'   => $estado,
             ]);
+
+            $this->guardarContactos($proveedor, $request);
 
             // 2. Comprobar si ya existe un usuario con este correo
             $existingUser = User::where('email', $correo)->first();
@@ -174,7 +225,7 @@ class ProveedorController extends Controller
             'estado'                => 'boolean',
             'user_name'             => ['nullable', 'string', 'min:3', 'max:255', 'regex:/^\p{L}[\p{L}\s\-\.\'\(\)]*$/u'],
             'password'              => 'nullable|string|min:8|confirmed',
-        ], $messages);
+        ] + $this->reglasContactos(), $messages + $this->mensajesContactos());
 
         if (!empty($data['codigo'])) {
             $data['codigo'] = strtoupper(trim($data['codigo']));
@@ -197,6 +248,8 @@ class ProveedorController extends Controller
                 'telefono_secundario' => $request->filled('telefono_secundario') ? $data['telefono_secundario'] : null,
                 'estado'   => $data['estado'],
             ]);
+
+            $this->guardarContactos($proveedor, $request);
 
             $userName = $request->filled('user_name') ? trim($request->user_name) : trim($data['nombre']);
 

@@ -20,7 +20,7 @@ class EjecucionController extends Controller
     {
         $this->soloSuperadmin();
 
-        $query = Tarea::with(['responsable', 'proyecto']);
+        $query = Tarea::with(['responsable', 'proyecto', 'items', 'responsables']);
 
         if ($search = $request->input('search')) {
             $query->where(function ($q) use ($search) {
@@ -73,8 +73,11 @@ class EjecucionController extends Controller
         $proyectos = ProyectoInvestigacion::orderBy('nombre')->get();
         $usuarios  = User::where('activo', true)->orderBy('name')->get();
 
+        // Nombres ya registrados (proyectos y tareas) para sugerirlos al escribir un responsable
+        $nombresResponsables = \App\Models\TareaResponsable::nombresSugeridos();
+
         return view('superadmin.ejecucion.index', compact(
-            'columnas', 'stats', 'proyectos', 'usuarios', 'alertasVencidas', 'alertasProximas'
+            'columnas', 'stats', 'proyectos', 'usuarios', 'alertasVencidas', 'alertasProximas', 'nombresResponsables'
         ));
     }
 
@@ -129,6 +132,10 @@ class EjecucionController extends Controller
             'estado'         => 'required|in:por_iniciar,en_progreso,completada',
             'prioridad'      => 'required|in:alta,media,baja',
             'proyecto_id'    => 'nullable|exists:proyectoinvestigacion,id',
+            'items'          => 'nullable|array|max:50',
+            'items.*'        => 'nullable|string|max:255',
+            'responsables'   => 'required|array|min:1|max:20',
+            'responsables.*' => ['required', 'string', 'min:3', 'max:150', 'regex:/^\p{L}[\p{L}\s\-\.\']*$/u'],
         ], [
             'nombre.required'              => 'El nombre de la tarea es obligatorio.',
             'nombre.min'                   => 'El nombre debe tener al menos 3 caracteres.',
@@ -136,9 +143,23 @@ class EjecucionController extends Controller
             'fecha_entrega.after_or_equal' => 'La fecha de entrega no puede ser una fecha pasada.',
             'estado.required'              => 'El estado de la tarea es obligatorio.',
             'prioridad.required'           => 'La prioridad es obligatoria.',
+            'items.max'                    => 'La lista puede tener máximo 50 pendientes.',
+            'items.*.max'                  => 'Cada pendiente de la lista puede tener máximo 255 caracteres.',
+            'responsables.required'        => 'La tarea debe tener al menos un responsable. Escribe su nombre y presiona "+ Registrar".',
+            'responsables.min'             => 'La tarea debe tener al menos un responsable. Escribe su nombre y presiona "+ Registrar".',
+            'responsables.max'             => 'Puedes registrar máximo 20 responsables por tarea.',
+            'responsables.*.required'      => 'Escribe el nombre del responsable.',
+            'responsables.*.min'           => 'El nombre del responsable debe tener al menos 3 caracteres.',
+            'responsables.*.regex'         => 'El nombre del responsable solo debe contener letras.',
         ]);
+        $items = $data['items'] ?? [];
+        $responsables = $data['responsables'] ?? [];
+        unset($data['items'], $data['responsables']);
 
         $tarea = Tarea::create($data);
+        $tarea->agregarItems($items);
+        $tarea->agregarResponsables($responsables);
+        $tarea->recalcularEstadoDesdeItems();
 
         LogAuditoria::registrar('Tareas', 'Creación', "Se creó la tarea: {$data['nombre']}");
 
@@ -148,7 +169,7 @@ class EjecucionController extends Controller
     public function show(Tarea $tarea)
     {
         $this->soloSuperadmin();
-        return response()->json($tarea->load(['responsable', 'proyecto']));
+        return response()->json($tarea->load(['responsable', 'proyecto', 'items', 'responsables']));
     }
 
     public function update(Request $request, Tarea $tarea)
@@ -173,6 +194,7 @@ class EjecucionController extends Controller
         ]);
 
         $tarea->update($data);
+        $tarea->recalcularEstadoDesdeItems(); // con lista de pendientes, el estado depende de ella
 
         return response()->json(['ok' => true, 'tarea' => $tarea->load(['responsable', 'proyecto'])]);
     }
@@ -181,8 +203,10 @@ class EjecucionController extends Controller
     {
         $this->soloSuperadmin();
         $request->validate(['estado' => 'required|in:por_iniciar,en_progreso,completada']);
-        $tarea->update(['estado' => $request->estado]);
-        return response()->json(['ok' => true]);
+        if ($error = $tarea->moverAEstado($request->estado)) {
+            return response()->json(['ok' => false, 'message' => $error], 422);
+        }
+        return response()->json(['ok' => true, 'estado' => $tarea->fresh()->estado]);
     }
 
     public function destroy(Tarea $tarea)

@@ -75,7 +75,7 @@
             </div>
             <div class="min-w-[160px]">
                 <label class="block text-xs font-semibold mb-1.5" style="color:#5a5a4f;">Categoría</label>
-                <select name="categoria" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
+                <select data-buscable name="categoria" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
                         style="border-color:#e7e0cc; background:#fafafa;">
                     <option value="">Todas las categorías</option>
                     @foreach($categoriasModulo as $cat)
@@ -364,7 +364,7 @@
                 {{-- Unidad --}}
                 <div>
                     <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Unidad <span style="color:#ef4444;">*</span></label>
-                    <select name="unidad" id="inputUnidad" required
+                    <select data-buscable name="unidad" id="inputUnidad" required
                             class="w-full px-4 py-3 rounded-xl border text-sm outline-none"
                             style="border-color:#e7e0cc; background:#fafafa;">
                         <option value="kg">kg</option>

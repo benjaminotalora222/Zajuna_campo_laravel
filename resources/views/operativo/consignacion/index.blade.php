@@ -110,7 +110,7 @@
             </div>
             <div class="min-w-[160px]">
                 <label class="block text-xs font-semibold mb-1.5" style="color:#5a5a4f;">Proveedor</label>
-                <select name="proveedor_id" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                <select data-buscable name="proveedor_id" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
                     <option value="">Todos los proveedores</option>
                     @foreach($proveedores as $prov)
                         <option value="{{ $prov->id }}" @selected(request('proveedor_id') == $prov->id)>{{ $prov->nombre }}</option>
@@ -332,7 +332,7 @@
             <div class="grid grid-cols-2 gap-4">
                 <div class="col-span-2">
                     <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Producto <span style="color:#ef4444;">*</span></label>
-                    <select name="producto_id" required
+                    <select data-buscable name="producto_id" required
                             class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
                             style="border-color:#e7e0cc; background:#fafafa;">
                         <option value="">Selecciona un producto...</option>

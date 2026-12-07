@@ -60,7 +60,7 @@ $catColors = ['#fdc300','#71277a','#39a900','#ef4444','#3b82f6','#f97316','#8b5c
                     Proveedor
                 </label>
                 <div class="relative">
-                    <select name="proveedor_id" id="selectProveedor"
+                    <select data-buscable name="proveedor_id" id="selectProveedor"
                             class="w-full pl-9 pr-4 py-2.5 rounded-xl border text-sm font-semibold outline-none transition focus:border-[#71277a]"
                             style="border-color:#e7e0cc; background:#fafafa; color:#1c2b16;">
                         <option value="">Todos los proveedores (Consolidado)</option>

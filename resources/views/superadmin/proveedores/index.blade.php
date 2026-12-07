@@ -440,7 +440,7 @@
                     <label class="block text-sm font-semibold mb-1" style="color:#1c2b16;">
                         Tipo de proveedor <span style="color:#ef4444;">*</span>
                     </label>
-                    <select name="tipo" id="inputTipo" required
+                    <select data-buscable data-placeholder="Escribe o elige el tipo..." name="tipo" id="inputTipo" required
                             class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none transition"
                             style="border-color:#e7e0cc; background:#fafafa;"
                             onfocus="this.style.borderColor='#39a900';this.style.boxShadow='0 0 0 3px rgba(57,169,0,0.1)'"
@@ -530,9 +530,7 @@
                         </thead>
                         <tbody id="contactosBody"></tbody>
                     </table>
-                    <div id="contactosVacio" class="px-4 py-5 text-center text-xs" style="color:#9a9a8a;">
-                        Sin contactos. Usa <strong style="color:#71277a;">+ Agregar contacto</strong> para registrar uno.
-                    </div>
+                    <div id="contactosVacio"></div>
                 </div>
                 @if($errors->has('contactos') || collect($errors->keys())->contains(fn($k) => str_starts_with($k, 'contactos.')))
                     <p class="text-xs mt-1 font-semibold text-red-500">Revisa los datos de los contactos.</p>

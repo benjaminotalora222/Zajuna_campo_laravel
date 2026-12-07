@@ -82,7 +82,7 @@
             {{-- Usuario --}}
             <div class="min-w-[160px]">
                 <label class="block text-xs font-semibold mb-1.5" style="color:#5a5a4f;">Usuario</label>
-                <select name="usuario_id" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
+                <select data-buscable name="usuario_id" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
                         style="border-color:#e7e0cc; background:#fafafa;">
                     <option value="">Todos los usuarios</option>
                     @foreach($usuarios as $u)
@@ -96,7 +96,7 @@
             {{-- Módulo --}}
             <div class="min-w-[150px]">
                 <label class="block text-xs font-semibold mb-1.5" style="color:#5a5a4f;">Módulo</label>
-                <select name="modulo" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
+                <select data-buscable name="modulo" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
                         style="border-color:#e7e0cc; background:#fafafa;">
                     <option value="">Todos los módulos</option>
                     @foreach($modulos as $m)

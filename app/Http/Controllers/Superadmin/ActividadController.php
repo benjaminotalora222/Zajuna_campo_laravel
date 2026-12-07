@@ -49,15 +49,7 @@ class ActividadController extends Controller
         $proyectos   = ProyectoInvestigacion::orderBy('nombre')->get();
         $usuarios    = User::where('activo', true)->orderBy('name')->get();
 
-        // Dashboard de participación (HU ADM-010)
-        $anio = (int) $request->input('anio', now()->year);
-        if ($anio < 2000 || $anio > now()->year + 1) $anio = now()->year;
-        $mes  = (int) $request->input('mes') ?: null;
-        if ($mes !== null && ($mes < 1 || $mes > 12)) $mes = null;
-        $tipo = array_key_exists((string) $request->input('tipo_actividad'), Actividad::TIPOS) ? $request->input('tipo_actividad') : null;
-        $resumen = Actividad::resumenParticipacion($anio, $mes, $tipo);
-
-        return view('superadmin.actividades.index', compact('actividades', 'proyectos', 'usuarios', 'resumen'));
+        return view('superadmin.actividades.index', compact('actividades', 'proyectos', 'usuarios'));
     }
 
     public function store(Request $request)

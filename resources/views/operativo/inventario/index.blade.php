@@ -31,7 +31,7 @@
                    style="border-color:#e7e0cc; background:#fafafa;">
         </div>
         <div class="min-w-[180px]">
-            <select name="proveedor_id" class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none"
+            <select data-buscable name="proveedor_id" class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none"
                     style="border-color:#e7e0cc; background:#fafafa;">
                 <option value="">Todos los proveedores</option>
                 @foreach($proveedores as $prov)

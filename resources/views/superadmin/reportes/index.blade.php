@@ -250,7 +250,7 @@ $nombresMesArr = [1=>'Enero',2=>'Febrero',3=>'Marzo',4=>'Abril',5=>'Mayo',6=>'Ju
             {{-- Proveedor (si es módulo ventas_proveedor) --}}
             <div id="divProveedorPdf" class="min-w-[180px]" style="display:none;">
                 <label class="block text-xs font-semibold mb-1.5" style="color:#5a5a4f;">Proveedor</label>
-                <select name="proveedor_id" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none transition focus:border-[#71277a]"
+                <select data-buscable name="proveedor_id" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none transition focus:border-[#71277a]"
                         style="border-color:#e7e0cc; background:#fafafa; color:#1c2b16;">
                     <option value="">Todos los proveedores (Consolidado)</option>
                     @if(isset($proveedores))

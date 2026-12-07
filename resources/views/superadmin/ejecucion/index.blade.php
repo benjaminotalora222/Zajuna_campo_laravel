@@ -93,7 +93,7 @@
             </div>
         </div>
         <div class="min-w-[160px]">
-            <select name="proyecto_id" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+            <select data-buscable name="proyecto_id" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
                 <option value="">Todos los proyectos</option>
                 @foreach($proyectos as $proy)
                     <option value="{{ $proy->id }}" {{ request('proyecto_id') == $proy->id ? 'selected' : '' }}>{{ $proy->nombre }}</option>
@@ -423,7 +423,7 @@
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Proyecto</label>
-                    <select id="inpProyecto" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                    <select data-buscable id="inpProyecto" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
                         <option value="">Sin proyecto</option>
                         @foreach($proyectos as $proy)
                             <option value="{{ $proy->id }}">{{ $proy->nombre }}</option>
@@ -432,7 +432,7 @@
                 </div>
                 <div>
                     <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Usuario a cargo</label>
-                    <select id="inpResponsable" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                    <select data-buscable id="inpResponsable" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
                         <option value="">Sin asignar</option>
                         @foreach($usuarios as $u)
                             <option value="{{ $u->id }}">{{ $u->name }}</option>

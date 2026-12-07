@@ -65,6 +65,9 @@
 
         function pintar(q) {
             visibles = [...select.options].filter(o => o.value !== '' && !o.disabled && (!q || norm(o.text).includes(norm(q))));
+            // La opción vacía ("Todos", "Sin proyecto"...) se ofrece primero para poder volver a ella, salvo en campos obligatorios
+            const vacia = [...select.options].find(o => o.value === '' && !o.disabled);
+            if (vacia && !q && !select.required && vacia.text.trim()) visibles.unshift(vacia);
             activa = visibles.length ? 0 : -1;
             lista.innerHTML = visibles.length
                 ? visibles.slice(0, 200).map((o, i) =>

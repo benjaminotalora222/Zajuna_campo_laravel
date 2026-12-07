@@ -74,7 +74,7 @@
                 </div>
             </div>
             <div class="min-w-[160px]">
-                <select name="proyecto_id" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                <select data-buscable name="proyecto_id" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
                     <option value="">Todos los proyectos</option>
                     @foreach($proyectos as $p)
                         <option value="{{ $p->id }}" {{ request('proyecto_id') == $p->id ? 'selected' : '' }}>{{ $p->nombre }}</option>
@@ -383,7 +383,7 @@
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Proyecto</label>
-                    <select name="proyecto_id" id="inpProyecto" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                    <select data-buscable name="proyecto_id" id="inpProyecto" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
                         <option value="">Sin proyecto</option>
                         @foreach($proyectos as $p)
                             <option value="{{ $p->id }}">{{ $p->nombre }}</option>
@@ -392,7 +392,7 @@
                 </div>
                 <div>
                     <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Responsable</label>
-                    <select name="responsable_id" id="inpResponsable" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                    <select data-buscable name="responsable_id" id="inpResponsable" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
                         <option value="">Sin asignar</option>
                         @foreach($usuarios as $u)
                             <option value="{{ $u->id }}">{{ $u->name }}</option>
@@ -401,7 +401,7 @@
                 </div>
                 <div>
                     <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Estado <span style="color:#ef4444;">*</span></label>
-                    <select name="estado" id="inpEstado" required class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                    <select data-buscable name="estado" id="inpEstado" required class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
                         <option value="pendiente">Pendiente</option>
                         <option value="en_ejecucion">En Ejecución</option>
                         <option value="finalizado">Finalizado</option>
@@ -431,7 +431,7 @@
                 </div>
                 <div>
                     <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Tipo de actividad</label>
-                    <select name="tipo" id="inpTipo" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                    <select data-buscable name="tipo" id="inpTipo" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
                         <option value="">Sin definir</option>
                         @foreach(\App\Models\Actividad::TIPOS as $valorTipo => $nombreTipo)
                             <option value="{{ $valorTipo }}">{{ $nombreTipo }}</option>

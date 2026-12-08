@@ -35,10 +35,6 @@
             transition: opacity 0.15s ease, height 0.3s ease;
             overflow: hidden;
         }
-        #sidebar .sidebar-readonly-badge {
-            transition: opacity 0.15s ease, height 0.3s ease;
-            overflow: hidden;
-        }
         #sidebar-toggle-arrow { transition: transform 0.3s cubic-bezier(.4,0,.2,1); }
         #sidebar-toggle-arrow.rotated { transform: rotate(180deg); }
 
@@ -47,7 +43,6 @@
         #sidebar.collapsed .sidebar-label { opacity: 0; width: 0; display: none; }
         #sidebar.collapsed .sidebar-section-divider { opacity: 0; height: 0 !important; padding: 0 !important; margin: 0 !important; display: none !important; }
         #sidebar.collapsed .sidebar-role-pill { opacity: 0; height: 0 !important; padding: 0 !important; margin: 0 !important; display: none !important; }
-        #sidebar.collapsed .sidebar-readonly-badge { opacity: 0; height: 0 !important; padding: 0 !important; margin: 0 !important; display: none !important; }
         #sidebar.collapsed #sidebar-brand-full { display: none; }
         #sidebar.collapsed #sidebar-brand-icon { display: flex; }
         #sidebar:not(.collapsed) #sidebar-brand-icon { display: none; }
@@ -110,15 +105,6 @@
             </span>
             <span class="text-[10px] font-extrabold uppercase tracking-wider text-zmorado whitespace-nowrap">Portal Proveedor</span>
         </div>
-    </div>
-
-    {{-- Badge solo lectura --}}
-    <div class="sidebar-readonly-badge mx-4 mb-2 px-3 py-1.5 rounded-full flex items-center justify-center gap-2 bg-amber-50 border border-amber-200">
-        <svg class="w-3.5 h-3.5 shrink-0 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/>
-            <circle cx="12" cy="12" r="3"/>
-        </svg>
-        <span class="text-[10.5px] font-bold text-amber-800">Solo lectura</span>
     </div>
 
     {{-- Nav --}}

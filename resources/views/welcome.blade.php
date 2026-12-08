@@ -130,7 +130,7 @@
     padding:68px 0 0;
   }
   .hero-grid{
-    display:grid;grid-template-columns:1.05fr 0.95fr;gap:48px;align-items:center;
+    display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,0.95fr);gap:48px;align-items:center;
     padding-bottom:64px;
   }
   .hero .eyebrow{color:var(--green-dark);margin-bottom:18px;display:flex;align-items:center;gap:10px;}
@@ -159,8 +159,28 @@
   }
   .hero-stats span{font-size:0.85rem;color:var(--ink-soft);}
 
-  .hero-art{position:relative;aspect-ratio:1/1;max-width:460px;margin:0 auto;}
-  .hero-art svg{width:100%;height:100%;}
+  .hero-art{--corrida:clamp(0px, calc((100vw - 1180px) / 2 + 12px), 60px);position:relative;width:calc(100% + var(--corrida));max-width:720px;margin:0 calc(-1 * var(--corrida)) 0 auto;padding:70px 0 40px;}
+  .hero-art .sol{
+    position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);
+    width:82%;aspect-ratio:1.15/1;border-radius:50%;background:#fbe6a6;opacity:.75;z-index:0;
+  }
+  .hero-art .rayos{position:absolute;left:58%;top:0;width:180px;height:80px;transform:translateX(-50%);z-index:0;}
+  .hero-art .fotos{
+    position:relative;z-index:1;width:100%;aspect-ratio:16/10;overflow:hidden;
+    border:7px solid #fff;border-radius:34px;background:#fff;
+    box-shadow:0 18px 40px rgba(31,41,51,.14);
+  }
+  .hero-art .foto{
+    position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;border-radius:27px;
+    opacity:0;transition:opacity 1s ease;
+  }
+  .hero-art .foto.activa{opacity:1;}
+  .hero-art .puntos{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:2;display:flex;gap:8px;}
+  .hero-art .puntos button{
+    width:10px;height:10px;padding:0;border:2px solid #fff;border-radius:50%;
+    background:rgba(255,255,255,.45);cursor:pointer;transition:background .3s,width .3s;
+  }
+  .hero-art .puntos button[aria-current="true"]{background:#fff;width:26px;border-radius:6px;}
 
   /* ---------- impact band ---------- */
   .impact{
@@ -695,8 +715,9 @@
   [data-reveal].in{opacity:1;transform:translateY(0);}
 
   @media (max-width:960px){
-    .hero-grid{grid-template-columns:1fr;}
-    .hero-art{margin-top:12px;max-width:340px;}
+    .hero-grid{grid-template-columns:minmax(0,1fr);}
+    .hero-art{width:100%;margin:0 auto;max-width:560px;padding:50px 0 20px;}
+    .hero-art .rayos{width:130px;height:58px;}
     .impact .wrap{grid-template-columns:repeat(2,1fr);}
     .programs-grid{grid-template-columns:repeat(2,1fr);}
     .process-steps{grid-template-columns:repeat(2,1fr);row-gap:32px;}
@@ -760,35 +781,25 @@ proveedores y visibilidad a la economía popular y campesina.  </p>
           <a class="btn btn-primary" href="#catalogo">Explorar catálogo</a>
           <a class="btn btn-ghost" href="#programas">Conocer programas</a>
         </div>
-        <div class="hero-stats">
-          <div><strong>1.240</strong><span>Ventas registradas</span></div>
-          <div><strong>32</strong><span>Proveedores activos</span></div>
-          <div><strong>96</strong><span>Actividades realizadas</span></div>
-        </div>
       </div>
 
       <div class="hero-art" data-reveal>
-        <svg viewBox="0 0 460 460" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ilustración de un sol sobre un paisaje de cultivos en los colores de Zajuna Campo">
-          <circle cx="230" cy="230" r="230" fill="#fff3cc"/>
-          <g stroke="#fdc300" stroke-width="6" stroke-linecap="round">
-            <line x1="230" y1="55" x2="230" y2="85"/>
-            <line x1="340" y1="90" x2="320" y2="112"/>
-            <line x1="382" y1="180" x2="352" y2="188"/>
-            <line x1="120" y1="90" x2="140" y2="112"/>
-            <line x1="78" y1="180" x2="108" y2="188"/>
-          </g>
-          <circle cx="230" cy="205" r="78" fill="#fdc300"/>
-          <path d="M195 195 q35 -30 70 0" stroke="#71277a" stroke-width="5" fill="none" stroke-linecap="round"/>
-          <path d="M215 235 v-30 q0 -14 14 -14" stroke="#39a900" stroke-width="6" fill="none" stroke-linecap="round"/>
-          <path d="M0 300 Q 115 260 230 300 T 460 300 V460 H0 Z" fill="#39a900"/>
-          <path d="M0 335 Q 115 300 230 335 T 460 335 V460 H0 Z" fill="#2c7f04" opacity="0.85"/>
-          <path d="M0 372 Q 115 345 230 372 T 460 372 V460 H0 Z" fill="#71277a"/>
-          <g stroke="#fffaec" stroke-width="5" stroke-linecap="round">
-            <path d="M90 330 v-26 M90 304 q10 0 10 -14" fill="none"/>
-            <path d="M150 345 v-30 M150 315 q12 0 12 -16" fill="none"/>
-            <path d="M330 340 v-28 M330 312 q-11 0 -11 -15" fill="none"/>
+        <span class="sol" aria-hidden="true"></span>
+        <svg class="rayos" viewBox="0 0 180 80" aria-hidden="true">
+          <g stroke="#fdc300" stroke-width="7" stroke-linecap="round">
+            <line x1="90" y1="6" x2="90" y2="50"/>
+            <line x1="22" y1="22" x2="50" y2="56"/>
+            <line x1="158" y1="28" x2="130" y2="64"/>
           </g>
         </svg>
+        <div class="fotos" aria-roledescription="carrusel" aria-label="Fotos de la sede de Zajuna Campo">
+          <img class="foto activa" src="{{ asset('img/zajuna-campo-sede.jpg') }}" alt="Sede de Zajuna Campo en el Centro Agroindustrial La Angostura: módulos blancos con murales, terraza de madera y parasol sobre el césped" width="1600" height="718">
+          <img class="foto" src="{{ asset('img/zajuna-campo-terraza.jpg') }}" alt="Terraza de Zajuna Campo con parasol verde, baranda blanca y jardín, junto a los módulos blancos y una plazoleta de concreto" width="1672" height="941" loading="lazy">
+          <div class="puntos">
+            <button type="button" aria-label="Ver foto 1" aria-current="true"></button>
+            <button type="button" aria-label="Ver foto 2" aria-current="false"></button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1233,6 +1244,28 @@ externos de la estrategia Zajuna Campo.</p>
 </footer>
 
 <script>
+  // Carrusel de fotos del hero: cambia una foto a la vez
+  (() => {
+    const fotos = document.querySelectorAll('.hero-art .foto');
+    const puntos = document.querySelectorAll('.hero-art .puntos button');
+    if (fotos.length < 2) return;
+    let actual = 0, temporizador = null;
+    const mostrar = (i) => {
+      fotos[actual].classList.remove('activa');
+      puntos[actual].setAttribute('aria-current', 'false');
+      actual = (i + fotos.length) % fotos.length;
+      fotos[actual].classList.add('activa');
+      puntos[actual].setAttribute('aria-current', 'true');
+    };
+    const iniciar = () => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      clearInterval(temporizador);
+      temporizador = setInterval(() => mostrar(actual + 1), 5000);
+    };
+    puntos.forEach((p, i) => p.addEventListener('click', () => { mostrar(i); iniciar(); }));
+    iniciar();
+  })();
+
   // Menú móvil simple
   const menuBtn = document.querySelector('.menu-btn');
   const navLinks = document.querySelector('.nav-links');

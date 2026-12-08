@@ -1,0 +1,98 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Usuario" as A0
+actor "Super Administrador" as A1
+actor "Usuario Operativo" as A2
+actor "Proveedor" as A3
+actor "Visitante" as A4
+
+rectangle "Sistema de Información Zajuna Campo (SISC)" {
+  usecase "Iniciar sesión" as UC1
+  usecase "Mostrar/ocultar contraseña" as UC2
+  usecase "Registrarse" as UC3
+  usecase "Recuperar contraseña" as UC4
+  usecase "Cerrar sesión" as UC5
+  usecase "Gestionar proveedores" as UC6
+  usecase "Gestionar contactos del proveedor" as UC7
+  usecase "Gestionar roles y usuarios" as UC8
+  usecase "Registrar tarifas de IVA" as UC9
+  usecase "Configurar stock mínimo" as UC10
+  usecase "Registrar entradas y salidas desde el catálogo" as UC11
+  usecase "Consultar historial de movimientos" as UC12
+  usecase "Generar/enviar órdenes de pedido" as UC13
+  usecase "Registrar llegada de órdenes de pedido" as UC14
+  usecase "Generar reportes de ventas" as UC15
+  usecase "Visualizar dashboards de ventas" as UC16
+  usecase "Generar informes de transferencias/shows" as UC17
+  usecase "Generar informes de avance por proyecto" as UC18
+  usecase "Consultar log de auditoría" as UC19
+  usecase "Registrar entradas de inventario" as UC20
+  usecase "Registrar salidas de inventario" as UC21
+  usecase "Consultar inventario por proveedor" as UC22
+  usecase "Consultar tiempo de permanencia de producto" as UC23
+  usecase "Registrar ventas" as UC24
+  usecase "Buscar producto por nombre en la venta" as UC25
+  usecase "Aplicar IVA del producto en la venta" as UC26
+  usecase "Consultar historial de ventas" as UC27
+  usecase "Planear cronograma de transferencias/shows" as UC28
+  usecase "Registrar ejecución de transferencias/shows" as UC29
+  usecase "Registrar proyectos de investigación" as UC30
+  usecase "Registrar fases del proyecto" as UC31
+  usecase "Registrar responsables del proyecto" as UC32
+  usecase "Asignar tareas a proyectos" as UC33
+  usecase "Registrar responsables de la tarea" as UC34
+  usecase "Gestionar lista de pendientes de la tarea" as UC35
+  usecase "Consultar alertas de tareas" as UC36
+  usecase "Iniciar sesión en portal proveedores" as UC37
+  usecase "Consultar ventas e inventario (solo lectura)" as UC38
+  usecase "Recibir notificaciones por correo" as UC39
+  usecase "Consultar catálogo de productos" as UC40
+  usecase "Buscar productos en el catálogo" as UC41
+  usecase "Acceder al enlace hacia Zajuna Campo" as UC42
+}
+
+A0 --> UC1
+A0 --> UC2
+A0 --> UC3
+A0 --> UC4
+A0 --> UC5
+A1 --> UC6
+A1 --> UC7
+A1 --> UC8
+A1 --> UC9
+A1 --> UC10
+A1 --> UC11
+A1 --> UC12
+A1 --> UC13
+A1 --> UC14
+A1 --> UC15
+A1 --> UC16
+A1 --> UC17
+A1 --> UC18
+A1 --> UC19
+A2 --> UC20
+A2 --> UC21
+A2 --> UC22
+A2 --> UC23
+A2 --> UC24
+A2 --> UC25
+A2 --> UC26
+A2 --> UC27
+A2 --> UC28
+A2 --> UC29
+A2 --> UC30
+A2 --> UC31
+A2 --> UC32
+A2 --> UC33
+A2 --> UC34
+A2 --> UC35
+A2 --> UC36
+A3 --> UC37
+A3 --> UC38
+A3 --> UC39
+A4 --> UC40
+A4 --> UC41
+A4 --> UC42
+@enduml

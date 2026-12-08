@@ -16,14 +16,6 @@
                 Hoy es {{ \Carbon\Carbon::now()->locale('es')->isoFormat('dddd, D [de] MMMM [de] YYYY') }}.
             </p>
         </div>
-        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold"
-             style="background:#fdf3ff; border:1px solid #e9d5ff; color:#71277a;">
-            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/>
-                <circle cx="12" cy="12" r="3"/>
-            </svg>
-            Acceso de solo lectura
-        </div>
     </div>
 
     @isset($sinProveedor)

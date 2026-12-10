@@ -422,9 +422,9 @@
 
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Proyecto</label>
+                    <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Proyecto <span class="text-red-500">*</span></label>
                     <select data-buscable id="inpProyecto" class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
-                        <option value="">Sin proyecto</option>
+                        <option value="">Selecciona el proyecto</option>
                         @foreach($proyectos as $proy)
                             <option value="{{ $proy->id }}">{{ $proy->nombre }}</option>
                         @endforeach
@@ -770,7 +770,7 @@ document.getElementById('modalForm').addEventListener('click', function(e) {
 function limpiar() {
     document.getElementById('inpNombre').value      = '';
     document.getElementById('inpDescripcion').value = '';
-    document.getElementById('inpProyecto').value    = '';
+    document.getElementById('inpProyecto').value    = @json((string) request('proyecto_id', ''));
     document.getElementById('inpResponsable').value = '';
     document.getElementById('inpFecha').value       = '';
     document.getElementById('inpPrioridad').value   = 'media';
@@ -850,6 +850,12 @@ async function guardarTarea() {
 
     if (!body.nombre) {
         al.textContent = 'El nombre de la tarea es obligatorio.';
+        al.classList.remove('hidden');
+        return;
+    }
+
+    if (!body.proyecto_id) {
+        al.textContent = 'Selecciona el proyecto de investigación al que pertenece la tarea.';
         al.classList.remove('hidden');
         return;
     }

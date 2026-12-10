@@ -181,6 +181,26 @@ $estadoConfig = [
                     @endif
                 </div>
 
+                {{-- Tareas del proyecto (módulo Tareas y avances) --}}
+                @php
+                    $totTareas = $p->tareas->count();
+                    $tareasHechas = $p->tareas->where('estado', 'completada')->count();
+                    $tareasVencidas = $p->tareas->filter(fn ($t) => $t->estado !== 'completada' && $t->fecha_entrega && $t->fecha_entrega->lt(today()))->count();
+                @endphp
+                <div class="mb-3 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[11px]" style="background:#f0fdf4; border:1px solid #dcfce7;">
+                    <span style="color:#1c2b16;">
+                        @if($totTareas)
+                            <b>Tareas:</b> {{ $tareasHechas }} de {{ $totTareas }} completadas
+                            @if($tareasVencidas)<span class="font-bold text-red-600"> · {{ $tareasVencidas }} vencida{{ $tareasVencidas > 1 ? 's' : '' }}</span>@endif
+                        @else
+                            <span style="color:#9a9a8a;">Sin tareas asignadas</span>
+                        @endif
+                    </span>
+                    <a href="{{ route('operativo.ejecucion.index', ['proyecto_id' => $p->id]) }}" class="font-bold shrink-0 hover:underline" style="color:#166534;">
+                        {{ $totTareas ? 'Ver tareas' : 'Asignar tareas' }} →
+                    </a>
+                </div>
+
                 {{-- Barra de avance --}}
                 <div class="mt-auto">
                     <div class="flex items-center justify-between mb-1">

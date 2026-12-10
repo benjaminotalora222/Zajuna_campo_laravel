@@ -156,7 +156,7 @@ class EjecucionController extends Controller
             'fecha_entrega'  => 'nullable|date|after_or_equal:today',
             'estado'         => 'required|in:por_iniciar,en_progreso,completada',
             'prioridad'      => 'required|in:alta,media,baja',
-            'proyecto_id'    => 'nullable|exists:proyectoinvestigacion,id',
+            'proyecto_id'    => Tarea::reglaProyecto(),
             'items'          => 'nullable|array|max:50',
             'items.*'        => 'nullable|string|max:255',
             'responsables'   => 'required|array|min:1|max:20',
@@ -168,6 +168,7 @@ class EjecucionController extends Controller
             'fecha_entrega.after_or_equal' => 'La fecha de entrega no puede ser una fecha pasada.',
             'estado.required'              => 'El estado de la tarea es obligatorio.',
             'prioridad.required'           => 'La prioridad es obligatoria.',
+            ...Tarea::MENSAJES_PROYECTO,
             'items.max'                    => 'La lista puede tener máximo 50 pendientes.',
             'items.*.max'                  => 'Cada pendiente de la lista puede tener máximo 255 caracteres.',
             'responsables.required'        => 'La tarea debe tener al menos un responsable. Escribe su nombre y presiona "+ Registrar".',
@@ -220,7 +221,7 @@ class EjecucionController extends Controller
             'fecha_entrega'  => 'nullable|date|after_or_equal:today',
             'estado'         => 'required|in:por_iniciar,en_progreso,completada',
             'prioridad'      => 'required|in:alta,media,baja',
-            'proyecto_id'    => 'nullable|exists:proyectoinvestigacion,id',
+            'proyecto_id'    => Tarea::reglaProyecto(),
         ], [
             'nombre.required'              => 'El nombre de la tarea es obligatorio.',
             'nombre.min'                   => 'El nombre debe tener al menos 3 caracteres.',
@@ -228,6 +229,7 @@ class EjecucionController extends Controller
             'fecha_entrega.after_or_equal' => 'La fecha de entrega no puede ser una fecha pasada.',
             'estado.required'              => 'El estado de la tarea es obligatorio.',
             'prioridad.required'           => 'La prioridad es obligatoria.',
+            ...Tarea::MENSAJES_PROYECTO,
         ]);
 
         if (auth()->user()->role_id === 2) {

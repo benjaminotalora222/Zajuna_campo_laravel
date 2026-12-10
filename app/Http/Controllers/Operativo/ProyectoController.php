@@ -21,7 +21,7 @@ class ProyectoController extends Controller
     {
         $this->soloOperativo();
 
-        $query = ProyectoInvestigacion::with(['responsable', 'aprendices', 'fases.responsable', 'responsables']);
+        $query = ProyectoInvestigacion::with(['responsable', 'aprendices', 'fases.responsable', 'responsables', 'tareas']);
 
         if (auth()->user()->role_id === 2) {
             $query->where('responsable_id', auth()->id());

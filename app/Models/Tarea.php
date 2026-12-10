@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\Rule;
 
 class Tarea extends Model
 {
@@ -21,6 +22,22 @@ class Tarea extends Model
     public function responsable()
     {
         return $this->belongsTo(User::class, 'responsable_id');
+    }
+
+    /** Mensajes de la regla del proyecto (toda tarea pertenece a un proyecto de investigación). */
+    public const MENSAJES_PROYECTO = [
+        'proyecto_id.required' => 'Selecciona el proyecto de investigación al que pertenece la tarea.',
+        'proyecto_id.exists'   => 'El proyecto seleccionado no existe o no está a tu cargo.',
+    ];
+
+    /** Regla del proyecto: obligatorio; el operativo solo puede usar los proyectos a su cargo. */
+    public static function reglaProyecto(): array
+    {
+        return ['required', Rule::exists('proyectoinvestigacion', 'id')->where(function ($q) {
+            if ((int) auth()->user()?->role_id === 2) {
+                $q->where('responsable_id', auth()->id());
+            }
+        })];
     }
 
     public function proyecto()

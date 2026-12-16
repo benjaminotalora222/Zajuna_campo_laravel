@@ -39,7 +39,8 @@ class TarifaIvaController extends Controller
         ];
 
         // Productos con su tarifa vigente hoy y la próxima programada (si hay)
-        $productos = Producto::orderBy('nombre')->get(['id', 'nombre', 'unidad', 'activo', 'iva']);
+        $productos = Producto::with('proveedor:id,nombre')->orderBy('nombre')
+            ->get(['id', 'nombre', 'unidad', 'activo', 'iva', 'imagen', 'proveedor_id']);
         $ivaHoy = Producto::ivasEnFecha($productos->pluck('id'), today());
         $asignaciones = ProductoTarifaIva::with('tarifa:id,nombre,porcentaje')
             ->orderByDesc('fecha_vigencia')->orderByDesc('id')
@@ -54,6 +55,8 @@ class TarifaIvaController extends Controller
             return [
                 'id'              => $p->id,
                 'nombre'          => $p->nombre,
+                'proveedor'       => $p->proveedor->nombre ?? null,
+                'imagen'          => $p->imagen ? \Illuminate\Support\Facades\Storage::url($p->imagen) : null,
                 'activo'          => (bool) $p->activo,
                 'iva_hoy'         => $ivaHoy[$p->id] ?? 0,
                 'tarifa_hoy_id'   => $actual?->tarifa_iva_id,

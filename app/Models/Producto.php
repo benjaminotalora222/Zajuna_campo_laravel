@@ -75,7 +75,10 @@ class Producto extends Model
                 ->get(['producto_id', 'idProducto'])
                 ->flatMap(fn ($m) => [$m->producto_id, $m->idProducto]),
             'tiene lotes registrados en el inventario' => fn () => DB::table('lotes')->whereIn('producto_id', $ids)->pluck('producto_id'),
-            'tiene órdenes de pedido' => fn () => DB::table('ordenpedido')->whereIn('producto_id', $ids)->pluck('producto_id'),
+            'tiene órdenes de pedido' => fn () => DB::table('ordenpedido')->whereIn('producto_id', $ids)->pluck('producto_id')
+                // las órdenes con varios productos los guardan en "detalles" (JSON)
+                ->merge(DB::table('ordenpedido')->whereNotNull('detalles')->pluck('detalles')
+                    ->flatMap(fn ($d) => collect(json_decode($d, true) ?: [])->pluck('producto_id'))),
         ];
 
         $usos = [];

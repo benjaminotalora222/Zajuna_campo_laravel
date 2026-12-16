@@ -205,9 +205,11 @@ $estadoConfig = [
                             <span style="color:#9a9a8a;">Sin tareas asignadas</span>
                         @endif
                     </span>
+                    @if($totTareas)
                     <a href="{{ route('superadmin.ejecucion.index', ['proyecto_id' => $p->id]) }}" class="font-bold shrink-0 hover:underline" style="color:#166534;">
-                        {{ $totTareas ? 'Ver tareas' : 'Asignar tareas' }} →
+                        Ver tareas →
                     </a>
+                    @endif
                 </div>
 
                 {{-- Barra de avance --}}

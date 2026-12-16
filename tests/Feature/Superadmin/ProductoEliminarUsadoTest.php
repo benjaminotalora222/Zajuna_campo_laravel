@@ -73,4 +73,20 @@ class ProductoEliminarUsadoTest extends TestCase
             ->assertSee("abrirModalEliminar({$libre->id},", false)
             ->assertDontSee("abrirModalEliminar({$usado->id},", false);
     }
+
+    public function test_producto_dentro_de_una_orden_con_varios_productos_no_se_puede_eliminar(): void
+    {
+        $principal = Producto::create(['nombre' => 'Queso campesino']);
+        $otro = Producto::create(['nombre' => 'Arequipe']);
+        DB::table('ordenpedido')->insert([
+            'numero_orden' => 'OP-PRUEBA-2', 'producto_id' => $principal->id, 'cantidad_solicitada' => 15,
+            'estado' => 'enviada', 'fecha_generacion' => now(), 'created_at' => now(), 'updated_at' => now(),
+            'detalles' => json_encode([['producto_id' => $principal->id, 'cantidad' => 10], ['producto_id' => $otro->id, 'cantidad' => 5]]),
+        ]);
+
+        $this->delete(route('superadmin.productos.destroy', $otro))
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'tiene órdenes de pedido'));
+
+        $this->assertDatabaseHas('producto', ['id' => $otro->id]);
+    }
 }

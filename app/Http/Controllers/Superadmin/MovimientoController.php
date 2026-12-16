@@ -102,56 +102,107 @@ class MovimientoController extends InventarioController
         return view('superadmin.movimientos.index', compact('movimientos', 'stats', 'productos', 'ordenesPendientes', 'sugerenciasOrden'));
     }
 
-    /** Entrada manual: crea un lote nuevo del producto con la cantidad indicada. */
+    /** Entrada manual: crea lotes nuevos para uno o varios productos indicados. */
     public function registrarEntrada(Request $request)
     {
         $this->soloSuperadmin();
 
+        if (!$request->has('items') && $request->filled('producto_id')) {
+            $request->merge([
+                'items' => [[
+                    'producto_id'       => $request->input('producto_id'),
+                    'cantidad'          => $request->input('cantidad'),
+                    'fecha_vencimiento' => $request->input('fecha_vencimiento'),
+                ]],
+            ]);
+        }
+
         $data = $request->validate([
-            'producto_id'       => 'required|exists:producto,id',
-            'cantidad'          => 'required|integer|min:1|max:9999999',
-            'fecha_entrada'     => 'required|date|before_or_equal:today',
-            'fecha_vencimiento' => 'nullable|date|after:today|after_or_equal:fecha_entrada',
-            'notas'             => 'nullable|string|max:500',
+            'fecha_entrada'             => 'required|date|before_or_equal:today',
+            'notas'                     => 'nullable|string|max:500',
+            'items'                     => 'required|array|min:1',
+            'items.*.producto_id'       => 'required|exists:producto,id',
+            'items.*.cantidad'          => 'required|integer|min:1|max:9999999',
+            'items.*.fecha_vencimiento' => 'nullable|date|after:today|after_or_equal:fecha_entrada',
         ], [
-            'producto_id.required'             => 'Selecciona el producto.',
-            'cantidad.required'                => 'La cantidad de entrada es obligatoria.',
-            'cantidad.min'                     => 'La cantidad de entrada debe ser mayor a 0.',
-            'cantidad.max'                     => 'La cantidad no puede superar 9.999.999 unidades.',
-            'fecha_entrada.required'           => 'La fecha de entrada es obligatoria.',
-            'fecha_entrada.before_or_equal'    => 'La fecha de entrada no puede ser futura.',
-            'fecha_vencimiento.after'          => 'La fecha de vencimiento debe ser posterior a hoy.',
-            'fecha_vencimiento.after_or_equal' => 'La fecha de vencimiento no puede ser anterior a la de entrada.',
+            'items.required'                           => 'Agrega al menos un producto para registrar la entrada.',
+            'items.min'                                => 'Agrega al menos un producto para registrar la entrada.',
+            'items.*.producto_id.required'             => 'Selecciona el producto.',
+            'items.*.producto_id.exists'               => 'Uno de los productos seleccionados no existe.',
+            'items.*.cantidad.required'                => 'La cantidad de entrada es obligatoria.',
+            'items.*.cantidad.integer'                 => 'La cantidad debe ser un número entero.',
+            'items.*.cantidad.min'                     => 'La cantidad de entrada debe ser mayor a 0.',
+            'items.*.cantidad.max'                     => 'La cantidad no puede superar 9.999.999 unidades.',
+            'fecha_entrada.required'                   => 'La fecha de entrada es obligatoria.',
+            'fecha_entrada.before_or_equal'            => 'La fecha de entrada no puede ser futura.',
+            'items.*.fecha_vencimiento.after'          => 'La fecha de vencimiento debe ser posterior a hoy.',
+            'items.*.fecha_vencimiento.after_or_equal' => 'La fecha de vencimiento no puede ser anterior a la de entrada.',
         ]);
 
-        $producto = Producto::findOrFail($data['producto_id']);
+        $productosMap = Producto::whereIn('id', collect($data['items'])->pluck('producto_id')->unique())
+            ->get()
+            ->keyBy('id');
 
-        DB::transaction(function () use ($producto, $data) {
-            $lote = Lote::create([
-                'producto_id'         => $producto->id,
-                'cantidad_inicial'    => $data['cantidad'],
-                'cantidad_disponible' => $data['cantidad'],
-                'fecha_entrada'       => $data['fecha_entrada'],
-                'fecha_vencimiento'   => $data['fecha_vencimiento'] ?? null,
-                'notas'               => $data['notas'] ?? 'Entrada manual',
-            ]);
+        $resumen = DB::transaction(function () use ($data, $productosMap) {
+            $totalUnidades = 0;
+            $primerProducto = null;
+            $primeraCantidad = 0;
+            $productosContados = [];
 
-            MovimientoInventario::create([
-                'producto_id'     => $producto->id,
-                'lote_id'         => $lote->id,
-                'user_id'         => auth()->id(),
-                'tipo'            => 'entrada',
-                'cantidad'        => $data['cantidad'],
-                'motivo'          => $data['notas'] ?? 'Entrada manual',
-                'fechaMovimiento' => now(),
-            ]);
+            foreach ($data['items'] as $item) {
+                $producto = $productosMap->get((int) $item['producto_id']);
+                if (!$producto) continue;
 
-            LogAuditoria::registrar('Inventario', 'Entrada',
-                "Entrada manual de {$data['cantidad']} {$producto->unidad} de {$producto->nombre} (lote #{$lote->id}).");
+                $cantidad = (int) $item['cantidad'];
+                $notaTexto = !empty($data['notas']) ? $data['notas'] : 'Entrada manual';
+
+                $lote = Lote::create([
+                    'producto_id'         => $producto->id,
+                    'cantidad_inicial'    => $cantidad,
+                    'cantidad_disponible' => $cantidad,
+                    'fecha_entrada'       => $data['fecha_entrada'],
+                    'fecha_vencimiento'   => $item['fecha_vencimiento'] ?? null,
+                    'notas'               => $notaTexto,
+                ]);
+
+                MovimientoInventario::create([
+                    'producto_id'     => $producto->id,
+                    'lote_id'         => $lote->id,
+                    'user_id'         => auth()->id(),
+                    'tipo'            => 'entrada',
+                    'cantidad'        => $cantidad,
+                    'motivo'          => $notaTexto,
+                    'fechaMovimiento' => now(),
+                ]);
+
+                LogAuditoria::registrar('Inventario', 'Entrada',
+                    "Entrada manual de {$cantidad} {$producto->unidad} de {$producto->nombre} (lote #{$lote->id}).");
+
+                if ($primerProducto === null) {
+                    $primerProducto = $producto;
+                    $primeraCantidad = $cantidad;
+                }
+                $productosContados[$producto->id] = true;
+                $totalUnidades += $cantidad;
+            }
+
+            return [
+                'count'           => count($productosContados),
+                'total_unidades'  => $totalUnidades,
+                'primer_producto' => $primerProducto,
+                'primera_cant'    => $primeraCantidad,
+            ];
         });
 
+        if ($resumen['count'] === 1 && $resumen['primer_producto']) {
+            $p = $resumen['primer_producto'];
+            $mensaje = "Entrada de {$resumen['primera_cant']} {$p->unidad} de {$p->nombre} registrada.";
+        } else {
+            $mensaje = "Entrada registrada correctamente para {$resumen['count']} productos ({$resumen['total_unidades']} unidades en total).";
+        }
+
         return redirect()->route('superadmin.movimientos.index')
-            ->with('success', "Entrada de {$data['cantidad']} {$producto->unidad} de {$producto->nombre} registrada.");
+            ->with('success', $mensaje);
     }
 
     /** Salida: descuenta del stock por lotes (los que vencen primero). */

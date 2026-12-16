@@ -594,7 +594,7 @@
                         <label class="text-sm font-bold block" style="color:#1c2b16;">
                             Productos y Detalle de Venta <span style="color:#ef4444;">*</span>
                         </label>
-                        <span class="text-xs text-gray-400">El IVA de cada producto es el que se le asignó al crearlo y no se puede cambiar</span>
+                        <span class="text-xs text-gray-400">El IVA de cada producto es el de su tarifa vigente en la fecha de la venta y no se puede cambiar.</span>
                     </div>
                     <button type="button" onclick="agregarItem()"
                             class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition hover:opacity-90 shadow-xs"
@@ -774,7 +774,7 @@ function buildSelectOptions(selectedId = null) {
     return opts;
 }
 
-/** Muestra el IVA del ítem (solo lectura: viene del producto). */
+/** Muestra el IVA del ítem (solo lectura: tarifa vigente del producto en la fecha de la venta). */
 function setIvaValue(i, val) {
     const num = (val !== null && val !== undefined && val !== '') ? (parseFloat(val) || 0) : 0;
     const hiddenInput = document.getElementById(`porcentajeIvaFinal_${i}`);
@@ -826,7 +826,7 @@ function agregarItem(idProducto = null, cantidad = 1, precio = '', porcentajeIva
         <div class="col-span-6 sm:col-span-2">
             <label class="block text-[11px] font-bold text-gray-500 sm:hidden mb-1">IVA (%)</label>
             <input type="hidden" name="items[${i}][porcentaje_iva]" id="porcentajeIvaFinal_${i}" value="0">
-            <div id="ivaTexto_${i}" title="El IVA viene de la tarifa asignada al producto, vigente en la fecha de la venta"
+            <div id="ivaTexto_${i}" title="El IVA de cada producto es el de su tarifa vigente en la fecha de la venta y no se puede cambiar."
                  class="w-full px-2 py-2 rounded-lg border text-xs text-center font-bold flex items-center justify-center gap-1 cursor-not-allowed select-none"
                  style="border-color:#e7e0cc; background:#f3f0e8; color:#5a5a4f;">
                 <svg class="w-3 h-3 shrink-0 opacity-60" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>

@@ -897,7 +897,11 @@ document.addEventListener('DOMContentLoaded', () => {
 function buildSelectOptions(selectedId = null) {
     let opts = '<option value="">Selecciona producto...</option>';
     PRODUCTOS.forEach(p => {
-        opts += `<option value="${p.id}" data-precio="${p.precio}" data-unidad="${p.unidad || ''}" data-stock="${p.stock}" data-iva="${p.iva ?? 0}" ${p.id == selectedId ? 'selected' : ''}>${p.nombre} (Stock: ${p.stock ?? 0} ${p.unidad ?? ''})</option>`;
+        // Todos los productos activos aparecen; los que no tienen stock se marcan "Sin stock"
+        // (el servidor no deja vender más de lo disponible)
+        const sinStock = (parseInt(p.stock) || 0) <= 0;
+        const etiqueta = sinStock ? `${p.nombre} — Sin stock` : `${p.nombre} (Stock: ${p.stock ?? 0} ${p.unidad ?? ''})`;
+        opts += `<option value="${p.id}" data-precio="${p.precio}" data-unidad="${p.unidad || ''}" data-stock="${p.stock}" data-iva="${p.iva ?? 0}" ${p.id == selectedId ? 'selected' : ''}>${etiqueta}</option>`;
     });
     return opts;
 }

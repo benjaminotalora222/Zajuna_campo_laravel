@@ -450,45 +450,134 @@
                 </div>
             </form>
 
-            {{-- Entrada manual --}}
+            {{-- Entrada manual (múltiples productos) --}}
             <form x-show="origen === 'manual'" method="POST" action="{{ route('superadmin.movimientos.entrada') }}" class="flex flex-col min-h-0 flex-1">
                 @csrf
-                <div class="px-7 py-5 overflow-y-auto space-y-4">
-                    @include('superadmin.movimientos._selector-producto')
-
-                    <div x-show="producto" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-sm font-semibold mb-1.5">Cantidad de entrada <span style="color:#ef4444;">*</span></label>
-                            <div class="relative">
-                                <input type="number" name="cantidad" x-model.number="cantidad" min="1" max="9999999" step="1" required
-                                       onkeydown="if(['e','E','+','-','.'].includes(event.key)) event.preventDefault();"
-                                       class="w-full px-4 py-2.5 pr-16 rounded-xl border text-sm font-extrabold outline-none" style="border-color:#bbf7d0; background:#fff;">
-                                <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400" x-text="producto?.unidad || ''"></span>
+                <div class="px-7 py-5 overflow-y-auto space-y-5">
+                    {{-- Selector múltiple de productos --}}
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <label class="block text-sm font-semibold">Productos <span style="color:#ef4444;">*</span></label>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full"
+                                      :style="itemsEntrada.length ? 'background:#dcfce7; color:#166534;' : 'background:#f3f0e8; color:#5a5a4f;'"
+                                      x-text="itemsEntrada.length === 1 ? '1 fila' : `${itemsEntrada.length} filas`"></span>
+                                <button type="button" x-show="itemsEntrada.length > 0" @click="itemsEntrada = []"
+                                        class="text-[11px] font-bold text-red-600 hover:underline">Limpiar</button>
                             </div>
-                            <p class="text-[11px] mt-1 font-semibold" style="color:#166534;" x-show="cantidad > 0"
-                               x-text="`Stock quedará en ${(producto?.stock || 0) + (parseInt(cantidad) || 0)} ${producto?.unidad || ''}`"></p>
                         </div>
-                        <div>
-                            <label class="block text-sm font-semibold mb-1.5">Fecha de entrada <span style="color:#ef4444;">*</span></label>
-                            <input type="date" name="fecha_entrada" value="{{ old('fecha_entrada', now()->toDateString()) }}" max="{{ now()->toDateString() }}" required
-                                   class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+
+                        <div class="relative">
+                            <input type="text" x-model="busqueda" placeholder="Busca el producto o el proveedor..."
+                                   class="w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                            <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
                         </div>
-                        <div>
-                            <label class="block text-sm font-semibold mb-1.5">Fecha de vencimiento <span class="text-xs font-normal text-gray-400">(opcional)</span></label>
-                            <input type="date" name="fecha_vencimiento" min="{{ now()->addDay()->toDateString() }}"
-                                   class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                        <p class="text-[11px] mt-2 mb-1.5 font-semibold" style="color:#9a9a8a;">Toca un producto para agregar una fila. Puedes agregar el mismo producto varias veces (p. ej. lotes con distinto vencimiento):</p>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-h-56 overflow-y-auto p-0.5">
+                            <template x-for="p in filtrados" :key="p.id">
+                                <button type="button" @click="agregarAEntrada(p)"
+                                        :class="estaEnEntrada(p.id) ? 'border-green-500 ring-2 ring-green-200 bg-green-50/40' : 'hover:border-purple-300'"
+                                        class="rounded-xl border overflow-hidden text-left transition hover:shadow-md relative"
+                                        :style="estaEnEntrada(p.id) ? '' : 'border-color:#f3f0e8;'">
+                                    <span x-show="estaEnEntrada(p.id)"
+                                          class="absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold text-white shadow-xs"
+                                          style="background:#39a900;" x-text="filasDe(itemsEntrada, p.id) > 1 ? `✓ ×${filasDe(itemsEntrada, p.id)}` : '✓ Agregado'"></span>
+                                    <div class="h-16 flex items-center justify-center" style="background:#f7f5ee;">
+                                        <template x-if="p.imagen"><img :src="p.imagen" :alt="p.nombre" class="h-full w-full object-cover"></template>
+                                        <template x-if="!p.imagen"><span class="text-2xl font-extrabold" style="color:#c9c2a8;" x-text="p.nombre.charAt(0).toUpperCase()"></span></template>
+                                    </div>
+                                    <div class="px-2.5 py-2">
+                                        <p class="text-xs font-bold leading-tight" x-text="p.nombre"></p>
+                                        <p class="text-[10px] mt-0.5 font-semibold truncate" :style="p.proveedor ? 'color:#71277a;' : 'color:#9a9a8a;'" x-text="p.proveedor || 'Sin proveedor'"></p>
+                                        <span class="inline-block mt-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full" :style="estiloStock(p)"
+                                              x-text="`${p.stock} ${p.unidad || ''}`"></span>
+                                    </div>
+                                </button>
+                            </template>
                         </div>
-                        <div>
-                            <label class="block text-sm font-semibold mb-1.5">Notas <span class="text-xs font-normal text-gray-400">(opcional)</span></label>
-                            <input type="text" name="notas" maxlength="500" placeholder="Ej. Compra directa en plaza"
-                                   class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                        <p x-show="!filtrados.length" class="px-4 py-4 text-center text-xs" style="color:#9a9a8a;">No se encontraron productos.</p>
+                    </div>
+
+                    {{-- Lista de productos agregados a esta entrada --}}
+                    <div x-show="itemsEntrada.length > 0" class="space-y-3">
+                        <p class="text-xs font-extrabold uppercase tracking-wider" style="color:#166534;">
+                            Detalle de productos a ingresar
+                        </p>
+
+                        <div class="space-y-2.5">
+                            <template x-for="(it, idx) in itemsEntrada" :key="it.uid">
+                                <div class="p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center gap-3" style="border-color:#bbf7d0; background:#f9fdf7;">
+                                    <input type="hidden" :name="`items[${idx}][producto_id]`" :value="it.id">
+
+                                    <div class="flex-1 min-w-0">
+                                        <p class="font-extrabold text-sm truncate" x-text="it.nombre"></p>
+                                        <p class="text-[11px] font-semibold truncate" style="color:#71277a;" x-text="it.proveedor || 'Sin proveedor'"></p>
+                                        <p class="text-[11px] mt-0.5" style="color:#5a5a4f;">
+                                            Actual: <strong x-text="`${it.stock} ${it.unidad}`"></strong>
+                                            <template x-if="totalDe(itemsEntrada, it.id) > 0">
+                                                <span class="font-bold" style="color:#166534;" x-text="` → ${it.stock + totalDe(itemsEntrada, it.id)} ${it.unidad}`"></span>
+                                            </template>
+                                        </p>
+                                    </div>
+
+                                    <div class="flex flex-wrap sm:flex-nowrap items-end gap-2.5">
+                                        <div class="w-32">
+                                            <label class="block text-[11px] font-bold mb-1" style="color:#5a5a4f;">Cantidad <span style="color:#ef4444;">*</span></label>
+                                            <div class="relative">
+                                                <input type="number" :id="`entrada-cant-${it.uid}`"
+                                                       :name="`items[${idx}][cantidad]`"
+                                                       x-model.number="it.cantidad"
+                                                       min="1" max="9999999" step="1" required
+                                                       onkeydown="if(['e','E','+','-','.'].includes(event.key)) event.preventDefault();"
+                                                       class="w-full px-3 py-2 pr-12 rounded-xl border text-sm font-extrabold outline-none bg-white" style="border-color:#bbf7d0;">
+                                                <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-gray-400" x-text="it.unidad"></span>
+                                            </div>
+                                        </div>
+
+                                        <div class="w-40">
+                                            <label class="block text-[11px] font-bold mb-1" style="color:#5a5a4f;">Vencimiento <span class="font-normal text-gray-400">(opc.)</span></label>
+                                            <input type="date" :name="`items[${idx}][fecha_vencimiento]`"
+                                                   x-model="it.fecha_vencimiento"
+                                                   min="{{ now()->addDay()->toDateString() }}"
+                                                   class="w-full px-2.5 py-2 rounded-xl border text-xs outline-none bg-white" style="border-color:#e7e0cc;">
+                                        </div>
+
+                                        <button type="button" @click="duplicarFila('entrada', it)" title="Agregar otra fila de este producto"
+                                                class="h-9 px-2.5 rounded-xl flex items-center gap-1 shrink-0 text-[11px] font-bold hover:bg-green-100 transition"
+                                                style="background:#dcfce7; color:#166534;">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                                            Fila
+                                        </button>
+                                        <button type="button" @click="quitarFila('entrada', it.uid)" title="Quitar fila"
+                                                class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 hover:bg-red-100 transition"
+                                                style="background:#fee2e2; color:#dc2626;">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t" style="border-color:#f3f0e8;">
+                            <div>
+                                <label class="block text-sm font-semibold mb-1.5">Fecha de entrada <span style="color:#ef4444;">*</span></label>
+                                <input type="date" name="fecha_entrada" value="{{ old('fecha_entrada', now()->toDateString()) }}" max="{{ now()->toDateString() }}" required
+                                       class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold mb-1.5">Notas <span class="text-xs font-normal text-gray-400">(opcional)</span></label>
+                                <input type="text" name="notas" value="{{ old('notas') }}" maxlength="500" placeholder="Ej. Compra directa en plaza"
+                                       class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                            </div>
                         </div>
                     </div>
                 </div>
                 <div class="flex justify-end gap-3 px-7 py-4 border-t shrink-0" style="border-color:#f3f0e8;">
                     <button type="button" @click="cerrar()" class="px-5 py-2.5 rounded-xl font-bold text-sm border hover:bg-gray-50" style="border-color:#e7e0cc; color:#5a5a4f;">Cancelar</button>
-                    <button type="submit" :disabled="!producto" :class="!producto && 'opacity-50 cursor-not-allowed'"
-                            class="px-5 py-2.5 rounded-xl font-bold text-sm text-white" style="background:#39a900;">Registrar entrada</button>
+                    <button type="submit" :disabled="!itemsEntrada.length" :class="!itemsEntrada.length && 'opacity-50 cursor-not-allowed'"
+                            class="px-5 py-2.5 rounded-xl font-bold text-sm text-white" style="background:#39a900;"
+                            x-text="itemsEntrada.length > 1 ? `Registrar entrada (${itemsEntrada.length} filas)` : 'Registrar entrada'"></button>
                 </div>
             </form>
         </div>
@@ -515,44 +604,119 @@
                 </button>
             </div>
             <div class="px-7 py-5 overflow-y-auto space-y-4">
-                @include('superadmin.movimientos._selector-producto')
+                @if($errors->any() && (session('modal') === 'salida' || collect(old('items', []))->contains(fn ($i) => is_array($i) && array_key_exists('motivo', $i))))
+                    <div class="px-4 py-3 rounded-xl text-sm" style="background:#fef2f2; border:1px solid #fca5a5; color:#991b1b;">
+                        @foreach($errors->all() as $e)<p>{{ $e }}</p>@endforeach
+                    </div>
+                @endif
 
-                <div x-show="producto" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-sm font-semibold mb-1.5">Cantidad de salida <span style="color:#ef4444;">*</span></label>
-                        <div class="relative">
-                            <input type="number" name="cantidad" x-model.number="cantidad" min="1" :max="producto?.stock || 1" step="1" required
-                                   onkeydown="if(['e','E','+','-','.'].includes(event.key)) event.preventDefault();"
-                                   class="w-full px-4 py-2.5 pr-16 rounded-xl border text-sm font-extrabold outline-none" style="border-color:#fecaca; background:#fff;">
-                            <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400" x-text="producto?.unidad || ''"></span>
+                {{-- Catálogo: cada toque agrega una fila --}}
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <label class="block text-sm font-semibold">Productos <span style="color:#ef4444;">*</span></label>
+                        <div class="flex items-center gap-2">
+                            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full"
+                                  :style="itemsSalida.length ? 'background:#fee2e2; color:#991b1b;' : 'background:#f3f0e8; color:#5a5a4f;'"
+                                  x-text="itemsSalida.length === 1 ? '1 fila' : `${itemsSalida.length} filas`"></span>
+                            <button type="button" x-show="itemsSalida.length > 0" @click="itemsSalida = []"
+                                    class="text-[11px] font-bold text-red-600 hover:underline">Limpiar</button>
                         </div>
-                        <p class="text-[11px] mt-1 font-semibold" x-show="cantidad > 0"
-                           :style="`color:${cantidad > (producto?.stock || 0) ? '#dc2626' : '#5a5a4f'}`"
-                           x-text="cantidad > (producto?.stock || 0) ? `Solo hay ${producto?.stock || 0} disponibles` : `Stock quedará en ${(producto?.stock || 0) - (parseInt(cantidad) || 0)} ${producto?.unidad || ''}`"></p>
                     </div>
-                    <div>
-                        <label class="block text-sm font-semibold mb-1.5">Motivo <span style="color:#ef4444;">*</span></label>
-                        <select name="motivo" required class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
-                            <option value="merma">Merma / Avería</option>
-                            <option value="vencido">Producto vencido / Desecho</option>
-                            <option value="consumo_interno">Consumo interno</option>
-                            <option value="ajuste">Ajuste de inventario</option>
-                            <option value="venta">Venta</option>
-                            <option value="otro">Otro</option>
-                        </select>
+                    <div class="relative">
+                        <input type="text" x-model="busqueda" placeholder="Busca el producto o el proveedor..."
+                               class="w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                        <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
                     </div>
-                    <div class="sm:col-span-2">
-                        <label class="block text-sm font-semibold mb-1.5">Detalle <span class="text-xs font-normal text-gray-400">(opcional)</span></label>
-                        <input type="text" name="motivo_detalle" maxlength="200" placeholder="Ej. Llegó golpeado"
-                               class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                    <p class="text-[11px] mt-2 mb-1.5 font-semibold" style="color:#9a9a8a;">Toca un producto para agregar una fila de salida (puedes agregar varios productos o el mismo con otro motivo):</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-h-56 overflow-y-auto p-0.5">
+                        <template x-for="p in filtrados" :key="p.id">
+                            <button type="button" @click="agregarASalida(p)"
+                                    :class="filasDe(itemsSalida, p.id) ? 'border-red-400 ring-2 ring-red-100 bg-red-50/40' : 'hover:border-purple-300'"
+                                    class="rounded-xl border overflow-hidden text-left transition hover:shadow-md relative"
+                                    :style="filasDe(itemsSalida, p.id) ? '' : 'border-color:#f3f0e8;'">
+                                <span x-show="filasDe(itemsSalida, p.id)"
+                                      class="absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold text-white shadow-xs"
+                                      style="background:#dc2626;" x-text="filasDe(itemsSalida, p.id) > 1 ? `✓ ×${filasDe(itemsSalida, p.id)}` : '✓ Agregado'"></span>
+                                <div class="h-16 flex items-center justify-center" style="background:#f7f5ee;">
+                                    <template x-if="p.imagen"><img :src="p.imagen" :alt="p.nombre" class="h-full w-full object-cover"></template>
+                                    <template x-if="!p.imagen"><span class="text-2xl font-extrabold" style="color:#c9c2a8;" x-text="p.nombre.charAt(0).toUpperCase()"></span></template>
+                                </div>
+                                <div class="px-2.5 py-2">
+                                    <p class="text-xs font-bold leading-tight" x-text="p.nombre"></p>
+                                    <p class="text-[10px] mt-0.5 font-semibold truncate" :style="p.proveedor ? 'color:#71277a;' : 'color:#9a9a8a;'" x-text="p.proveedor || 'Sin proveedor'"></p>
+                                    <span class="inline-block mt-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full" :style="estiloStock(p)"
+                                          x-text="`${p.stock} ${p.unidad || ''}`"></span>
+                                </div>
+                            </button>
+                        </template>
                     </div>
+                    <p x-show="!filtrados.length" class="px-4 py-4 text-center text-xs" style="color:#9a9a8a;">No hay productos con stock que coincidan.</p>
+                </div>
+
+                {{-- Filas de salida --}}
+                <div x-show="itemsSalida.length > 0" class="space-y-2.5">
+                    <p class="text-xs font-extrabold uppercase tracking-wider" style="color:#991b1b;">Detalle de la salida</p>
+                    <template x-for="(it, idx) in itemsSalida" :key="it.uid">
+                        <div class="p-3.5 rounded-2xl border space-y-2.5" style="border-color:#fecaca; background:#fffafa;">
+                            <input type="hidden" :name="`items[${idx}][producto_id]`" :value="it.id">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="font-extrabold text-sm truncate" x-text="it.nombre"></p>
+                                    <p class="text-[11px] font-semibold" :style="`color:${excedeStock(it.id) ? '#dc2626' : '#5a5a4f'}`"
+                                       x-text="excedeStock(it.id) ? `Solo hay ${it.stock} ${it.unidad} disponibles (en total en las filas: ${totalDe(itemsSalida, it.id)})` : `Stock: ${it.stock} ${it.unidad} → quedará en ${it.stock - totalDe(itemsSalida, it.id)} ${it.unidad}`"></p>
+                                </div>
+                                <div class="flex gap-2 shrink-0">
+                                    <button type="button" @click="duplicarFila('salida', it)" title="Agregar otra fila de este producto"
+                                            class="h-9 px-2.5 rounded-xl flex items-center gap-1 text-[11px] font-bold hover:bg-red-100 transition"
+                                            style="background:#fee2e2; color:#991b1b;">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                                        Fila
+                                    </button>
+                                    <button type="button" @click="quitarFila('salida', it.uid)" title="Quitar fila"
+                                            class="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-red-100 transition"
+                                            style="background:#fee2e2; color:#dc2626;">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                <div>
+                                    <label class="block text-[11px] font-bold mb-1" style="color:#5a5a4f;">Cantidad <span style="color:#ef4444;">*</span></label>
+                                    <div class="relative">
+                                        <input type="number" :id="`salida-cant-${it.uid}`" :name="`items[${idx}][cantidad]`" x-model.number="it.cantidad"
+                                               min="1" :max="it.stock" step="1" required
+                                               onkeydown="if(['e','E','+','-','.'].includes(event.key)) event.preventDefault();"
+                                               class="w-full px-3 py-2 pr-12 rounded-xl border text-sm font-extrabold outline-none bg-white" style="border-color:#fecaca;">
+                                        <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-gray-400" x-text="it.unidad"></span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold mb-1" style="color:#5a5a4f;">Motivo <span style="color:#ef4444;">*</span></label>
+                                    <select :name="`items[${idx}][motivo]`" x-model="it.motivo" required
+                                            class="w-full px-3 py-2 rounded-xl border text-sm outline-none bg-white" style="border-color:#e7e0cc;">
+                                        <option value="merma">Merma / Avería</option>
+                                        <option value="vencido">Producto vencido / Desecho</option>
+                                        <option value="consumo_interno">Consumo interno</option>
+                                        <option value="ajuste">Ajuste de inventario</option>
+                                        <option value="venta">Venta</option>
+                                        <option value="otro">Otro</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold mb-1" style="color:#5a5a4f;">Detalle <span class="font-normal text-gray-400">(opc.)</span></label>
+                                    <input type="text" :name="`items[${idx}][motivo_detalle]`" x-model="it.motivo_detalle" maxlength="200" placeholder="Ej. Llegó golpeado"
+                                           class="w-full px-3 py-2 rounded-xl border text-sm outline-none bg-white" style="border-color:#e7e0cc;">
+                                </div>
+                            </div>
+                        </div>
+                    </template>
                 </div>
             </div>
             <div class="flex justify-end gap-3 px-7 py-4 border-t shrink-0" style="border-color:#f3f0e8;">
                 <button type="button" @click="cerrar()" class="px-5 py-2.5 rounded-xl font-bold text-sm border hover:bg-gray-50" style="border-color:#e7e0cc; color:#5a5a4f;">Cancelar</button>
-                <button type="submit" :disabled="!producto || !cantidad || cantidad > (producto?.stock || 0)"
-                        :class="(!producto || !cantidad || cantidad > (producto?.stock || 0)) && 'opacity-50 cursor-not-allowed'"
-                        class="px-5 py-2.5 rounded-xl font-bold text-sm text-white" style="background:#dc2626;">Registrar salida</button>
+                <button type="submit" :disabled="!salidaValida" :class="!salidaValida && 'opacity-50 cursor-not-allowed'"
+                        class="px-5 py-2.5 rounded-xl font-bold text-sm text-white" style="background:#dc2626;"
+                        x-text="itemsSalida.length > 1 ? `Registrar salida (${itemsSalida.length} filas)` : 'Registrar salida'"></button>
             </div>
         </form>
     </div>
@@ -560,7 +724,8 @@
 
 @php
     // Ventana a reabrir si volvió un error de validación
-    $modalConError = session('modal') ?: (old('motivo') ? 'salida' : (old('fecha_entrada') ? 'entrada' : null));
+    $modalConError = session('modal') ?: (old('fecha_entrada') ? 'entrada'
+        : (collect(old('items', []))->contains(fn ($i) => is_array($i) && array_key_exists('motivo', $i)) ? 'salida' : null));
     $hayOrdenesPendientes = $ordenesPendientes->isNotEmpty();
 @endphp
 <script>
@@ -582,16 +747,27 @@ function movimientos() {
         sugActiva: 0,
         seleccion: null,
         items: [],
+        itemsEntrada: [],
+        itemsSalida: [],
+        uidSeq: 0,
         cargando: false,
 
         init() {
             // Si hubo error de validación, reabrir el modal correspondiente
             const tipoError = @json($modalConError);
-            if (tipoError) {
-                this.abrir(tipoError, tipoError === 'entrada' ? 'manual' : null);
-                const prev = this.productos.find(p => p.id == @json(old('producto_id')));
-                if (prev) this.elegir(prev);
-                this.cantidad = @json(old('cantidad', ''));
+            const oldItems = @json(old('items', []));
+            const restaurar = (destino, extra) => {
+                (Array.isArray(oldItems) ? oldItems : Object.values(oldItems || {})).forEach(oldIt => {
+                    const prev = this.productos.find(p => p.id == oldIt.producto_id);
+                    if (prev) this[destino].push({ ...this.filaBase(prev), ...extra(oldIt) });
+                });
+            };
+            if (tipoError === 'entrada') {
+                this.abrir('entrada', 'manual');
+                restaurar('itemsEntrada', o => ({ cantidad: o.cantidad || 1, fecha_vencimiento: o.fecha_vencimiento || '' }));
+            } else if (tipoError === 'salida') {
+                this.abrir('salida');
+                restaurar('itemsSalida', o => ({ cantidad: o.cantidad || 1, motivo: o.motivo || 'merma', motivo_detalle: o.motivo_detalle || '' }));
             }
         },
         /** Cambia de pestaña y la deja en la URL (al recargar se queda en la misma). */
@@ -612,6 +788,8 @@ function movimientos() {
             this.producto = null;
             this.busqueda = '';
             this.cantidad = '';
+            this.itemsEntrada = [];
+            this.itemsSalida = [];
             if (tipo === 'entrada') {
                 this.origen = origen || (@json($hayOrdenesPendientes) ? 'orden' : 'manual');
                 this.limpiarSeleccion();
@@ -643,21 +821,72 @@ function movimientos() {
         abrirConProducto(tipo, p) {
             if (tipo === 'salida' && p.stock <= 0) return;
             this.abrir(tipo, 'manual');
-            this.elegir(p);
-            // Espera a que termine la animación del modal para poner el cursor en la cantidad
-            const form = document.querySelector(tipo === 'salida' ? 'form[action$="/movimientos/salida"]' : 'form[action$="/movimientos/entrada"]');
-            let intentos = 0;
-            const enfocar = () => {
-                const input = form?.querySelector('input[name="cantidad"]');
-                if (input && input.offsetParent !== null) { input.focus(); return; }
-                if (++intentos < 20) setTimeout(enfocar, 50);
-            };
-            setTimeout(enfocar, 50);
+            if (tipo === 'entrada') {
+                this.agregarAEntrada(p);
+                return;
+            }
+            this.agregarASalida(p);
         },
-        elegir(p) {
-            this.producto = p;
-            this.busqueda = '';
-            this.cantidad = '';
+        /** Datos comunes de una fila (entrada o salida) a partir de un producto del catálogo. */
+        filaBase(p) {
+            return {
+                uid: ++this.uidSeq,
+                id: p.id,
+                nombre: p.nombre,
+                unidad: p.unidad || '',
+                stock: parseInt(p.stock) || 0,
+                minimo: p.minimo,
+                proveedor: p.proveedor || '',
+                imagen: p.imagen || null,
+            };
+        },
+        filasDe(lista, id) {
+            return lista.filter(it => it.id === id).length;
+        },
+        totalDe(lista, id) {
+            return lista.filter(it => it.id === id).reduce((t, it) => t + (parseInt(it.cantidad) || 0), 0);
+        },
+        enfocar(prefijo, uid) {
+            this.$nextTick(() => {
+                const el = document.getElementById(`${prefijo}-cant-${uid}`);
+                if (el) { el.focus(); el.select(); }
+            });
+        },
+        estaEnEntrada(id) {
+            return this.filasDe(this.itemsEntrada, id) > 0;
+        },
+        /** Cada toque en el catálogo agrega una fila nueva (el mismo producto puede ir en varias filas). */
+        agregarAEntrada(p) {
+            const fila = { ...this.filaBase(p), cantidad: 1, fecha_vencimiento: '' };
+            this.itemsEntrada.push(fila);
+            this.enfocar('entrada', fila.uid);
+        },
+        agregarASalida(p) {
+            if ((parseInt(p.stock) || 0) <= 0) return;
+            const fila = { ...this.filaBase(p), cantidad: 1, motivo: 'merma', motivo_detalle: '' };
+            this.itemsSalida.push(fila);
+            this.enfocar('salida', fila.uid);
+        },
+        /** "+ Fila": agrega otra fila del mismo producto justo debajo. */
+        duplicarFila(tipo, it) {
+            const lista = tipo === 'entrada' ? this.itemsEntrada : this.itemsSalida;
+            const fila = tipo === 'entrada'
+                ? { ...it, uid: ++this.uidSeq, cantidad: 1, fecha_vencimiento: '' }
+                : { ...it, uid: ++this.uidSeq, cantidad: 1, motivo_detalle: '' };
+            lista.splice(lista.indexOf(it) + 1, 0, fila);
+            this.enfocar(tipo, fila.uid);
+        },
+        quitarFila(tipo, uid) {
+            if (tipo === 'entrada') this.itemsEntrada = this.itemsEntrada.filter(it => it.uid !== uid);
+            else this.itemsSalida = this.itemsSalida.filter(it => it.uid !== uid);
+        },
+        excedeStock(id) {
+            const fila = this.itemsSalida.find(it => it.id === id);
+            return fila ? this.totalDe(this.itemsSalida, id) > fila.stock : false;
+        },
+        get salidaValida() {
+            return this.itemsSalida.length > 0
+                && this.itemsSalida.every(it => (parseInt(it.cantidad) || 0) > 0 && it.motivo && !this.excedeStock(it.id));
         },
         get sugerenciasFiltradas() {
             const q = this.norm(this.sugQ.trim());

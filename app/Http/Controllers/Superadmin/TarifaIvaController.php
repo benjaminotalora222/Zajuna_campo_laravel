@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Superadmin;
 
 use App\Http\Controllers\Controller;
 use App\Models\LogAuditoria;
+use App\Models\Producto;
+use App\Models\ProductoTarifaIva;
 use App\Models\TarifaIva;
 use App\Models\TarifaIvaVigencia;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class TarifaIvaController extends Controller
@@ -35,7 +38,40 @@ class TarifaIvaController extends Controller
             'vigentes'  => TarifaIva::vigentesEn(today())->count(),
         ];
 
-        return view('superadmin.tarifas_iva.index', compact('tarifas', 'stats'));
+        // Productos con su tarifa vigente hoy y la próxima programada (si hay)
+        $productos = Producto::with('proveedor:id,nombre')->orderBy('nombre')
+            ->get(['id', 'nombre', 'unidad', 'activo', 'iva', 'imagen', 'proveedor_id']);
+        $ivaHoy = Producto::ivasEnFecha($productos->pluck('id'), today());
+        $asignaciones = ProductoTarifaIva::with('tarifa:id,nombre,porcentaje')
+            ->orderByDesc('fecha_vigencia')->orderByDesc('id')
+            ->get()
+            ->groupBy('producto_id');
+
+        $hoy = today()->toDateString();
+        $productosJs = $productos->map(function ($p) use ($asignaciones, $ivaHoy, $hoy) {
+            $hist   = $asignaciones[$p->id] ?? collect();
+            $actual = $hist->first(fn ($a) => $a->fecha_vigencia->toDateString() <= $hoy);
+            $futura = $hist->filter(fn ($a) => $a->fecha_vigencia->toDateString() > $hoy)->last();
+            return [
+                'id'              => $p->id,
+                'nombre'          => $p->nombre,
+                'proveedor'       => $p->proveedor->nombre ?? null,
+                'imagen'          => $p->imagen ? \Illuminate\Support\Facades\Storage::url($p->imagen) : null,
+                'activo'          => (bool) $p->activo,
+                'iva_hoy'         => $ivaHoy[$p->id] ?? 0,
+                'tarifa_hoy_id'   => $actual?->tarifa_iva_id,
+                'programada'      => $futura ? [
+                    'tarifa_id'  => $futura->tarifa_iva_id,
+                    'porcentaje' => (float) $futura->porcentaje,
+                    'fecha'      => $futura->fecha_vigencia->format('d/m/Y'),
+                ] : null,
+            ];
+        })->values();
+
+        // Cuántos productos usan hoy cada tarifa
+        $productosPorTarifa = $productosJs->whereNotNull('tarifa_hoy_id')->countBy('tarifa_hoy_id');
+
+        return view('superadmin.tarifas_iva.index', compact('tarifas', 'stats', 'productosJs', 'productosPorTarifa'));
     }
 
     public function store(Request $request)
@@ -47,6 +83,8 @@ class TarifaIvaController extends Controller
             'porcentaje'   => ['required', 'numeric', 'min:0', 'max:100', 'unique:tarifas_iva,porcentaje'],
             'descripcion'  => ['nullable', 'string', 'max:255'],
             'fecha_inicio' => ['required', 'date', 'after_or_equal:today'],
+            'productos'    => ['nullable', 'array'],
+            'productos.*'  => ['integer', 'exists:producto,id'],
         ], [
             'nombre.required'             => 'El nombre de la tarifa es obligatorio.',
             'nombre.min'                  => 'El nombre debe tener al menos 3 caracteres.',
@@ -73,11 +111,16 @@ class TarifaIvaController extends Controller
                 'fecha_fin'    => null,
             ]);
 
+            // Productos elegidos en el mismo formulario: la tarifa les aplica desde su fecha de inicio
+            $this->guardarAsignaciones($tarifa, $data['productos'] ?? [], $data['fecha_inicio']);
+
             return $tarifa;
         });
 
+        $nProductos = count($data['productos'] ?? []);
         LogAuditoria::registrar('Tarifas IVA', 'crear',
-            "Creó la tarifa de IVA '{$tarifa->nombre}' ({$tarifa->porcentaje}%) vigente desde {$data['fecha_inicio']}.");
+            "Creó la tarifa de IVA '{$tarifa->nombre}' ({$tarifa->porcentaje}%) vigente desde {$data['fecha_inicio']}"
+            . ($nProductos ? " y la asignó a {$nProductos} producto(s)." : '.'));
 
         return redirect()->route('superadmin.productos.tarifas-iva.index')
                          ->with('success', 'Tarifa de IVA creada correctamente.');
@@ -157,5 +200,59 @@ class TarifaIvaController extends Controller
             "Se {$estado} la tarifa de IVA {$tarifa->porcentaje}% ('{$tarifa->nombre}') a partir del " . $hoy->format('d/m/Y') . '.');
 
         return back()->with('success', "Tarifa de IVA {$tarifa->porcentaje}% " . ($tarifa->activo ? 'activada' : 'desactivada') . ' desde hoy. Las ventas anteriores conservan su IVA.');
+    }
+
+    /**
+     * Asigna esta tarifa a los productos elegidos a partir de una fecha de vigencia.
+     * Desde esa fecha las ventas nuevas de esos productos usan este IVA; las ventas
+     * anteriores conservan el porcentaje con que se registraron.
+     */
+    public function asignarProductos(Request $request, TarifaIva $tarifa)
+    {
+        $this->soloSuperadmin();
+
+        $data = $request->validate([
+            'productos'      => ['required', 'array', 'min:1'],
+            'productos.*'    => ['integer', 'exists:producto,id'],
+            'fecha_vigencia' => ['required', 'date', 'after_or_equal:today'],
+        ], [
+            'productos.required'             => 'Selecciona al menos un producto.',
+            'productos.min'                  => 'Selecciona al menos un producto.',
+            'fecha_vigencia.required'        => 'La fecha de vigencia es obligatoria.',
+            'fecha_vigencia.after_or_equal'  => 'El IVA no se puede aplicar hacia atrás: la fecha de vigencia debe ser hoy o una fecha futura.',
+        ]);
+
+        if (!$tarifa->activo || !TarifaIva::whereKey($tarifa->id)->vigentesEn($data['fecha_vigencia'])->exists()) {
+            return back()->withInput()->with('error',
+                "La tarifa {$tarifa->porcentaje}% no está vigente el " . Carbon::parse($data['fecha_vigencia'])->format('d/m/Y') . '. Actívala o elige otra fecha.');
+        }
+
+        $n = DB::transaction(fn () => $this->guardarAsignaciones($tarifa, $data['productos'], $data['fecha_vigencia']));
+
+        $fecha = Carbon::parse($data['fecha_vigencia'])->format('d/m/Y');
+        LogAuditoria::registrar('Tarifas IVA', 'asignar',
+            "Asignó la tarifa de IVA {$tarifa->porcentaje}% ('{$tarifa->nombre}') a {$n} producto(s) desde el {$fecha}.");
+
+        return redirect()->route('superadmin.productos.tarifas-iva.index')
+            ->with('success', "Tarifa {$tarifa->porcentaje}% asignada a {$n} producto(s) desde el {$fecha}. Las ventas anteriores conservan su IVA.");
+    }
+
+    /** Crea (o reemplaza, si es la misma fecha) la asignación de cada producto. Devuelve cuántos se guardaron. */
+    private function guardarAsignaciones(TarifaIva $tarifa, array $productoIds, $fecha): int
+    {
+        $dia = Carbon::parse($fecha)->toDateString();
+        $n = 0;
+        foreach (array_unique(array_map('intval', $productoIds)) as $productoId) {
+            ProductoTarifaIva::updateOrCreate(
+                ['producto_id' => $productoId, 'fecha_vigencia' => $dia],
+                [
+                    'tarifa_iva_id' => $tarifa->id,
+                    'porcentaje'    => round((float) $tarifa->porcentaje, 2),
+                    'created_by'    => auth()->id(),
+                ]
+            );
+            $n++;
+        }
+        return $n;
     }
 }

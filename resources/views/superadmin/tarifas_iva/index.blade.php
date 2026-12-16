@@ -2,13 +2,7 @@
 
 <x-superadmin-layout :title="$title">
 <div class="px-8 py-8 max-w-screen-xl mx-auto" style="color:#1c2b16;"
-     x-data="{
-        modalCrear: {{ $errors->any() && !old('_editing_id') ? 'true' : 'false' }},
-        modalEditar: {{ $errors->any() && old('_editing_id') ? 'true' : 'false' }},
-        editando: { id: {{ json_encode(old('_editing_id')) }}, nombre: {{ json_encode(old('nombre', '')) }}, descripcion: {{ json_encode(old('descripcion', '')) }}, porcentaje: '' },
-        confirmar: { abierto: false, activo: true, url: '', nombre: '', porcentaje: '' },
-        abrirEditar(t) { this.editando = { id: t.id, nombre: t.nombre, descripcion: t.descripcion ?? '', porcentaje: t.porcentaje }; this.modalEditar = true; }
-     }">
+     x-data="tarifasIva()">
 
     @include('superadmin.productos._pestanas')
 
@@ -18,7 +12,7 @@
             <h1 class="text-2xl font-extrabold leading-tight">Tarifas de IVA</h1>
             <p class="text-sm mt-1" style="color:#5a5a4f;">Crea, activa o desactiva las tarifas de IVA que se usan en productos y ventas.</p>
         </div>
-        <button type="button" @click="modalCrear = true"
+        <button type="button" @click="abrirCrear()"
                 class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm transition hover:opacity-90 shrink-0 shadow-sm"
                 style="background:#fdc300; color:#71277a;">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -54,6 +48,8 @@
         <div>
             <p class="font-bold">El IVA no se puede cambiar hacia atrás.</p>
             <p class="text-xs mt-0.5">
+                El IVA de cada producto se asigna aquí: elige los productos de una tarifa y la fecha desde la que aplica.
+                Las ventas registradas antes de esa fecha conservan el IVA con que se hicieron; las ventas desde esa fecha usan la tarifa nueva.
                 Una tarifa nueva aplica desde su fecha de inicio (hoy o una fecha futura). Al desactivar o activar una tarifa,
                 el cambio aplica desde hoy y las ventas de días anteriores conservan el IVA con que se registraron.
                 El porcentaje de una tarifa no se edita: para otro valor, crea una tarifa nueva y desactiva la anterior.
@@ -102,6 +98,7 @@
                     <th class="px-5 py-3">Porcentaje</th>
                     <th class="px-5 py-3">Nombre</th>
                     <th class="px-5 py-3">Historial de vigencia</th>
+                    <th class="px-5 py-3">Productos hoy</th>
                     <th class="px-5 py-3">Estado</th>
                     <th class="px-5 py-3 text-right">Acciones</th>
                 </tr>
@@ -143,6 +140,11 @@
                         </ul>
                     </td>
                     <td class="px-5 py-4">
+                        @php $nProd = $productosPorTarifa[$t->id] ?? 0; @endphp
+                        <span class="text-sm font-extrabold" style="color:{{ $nProd ? '#1c2b16' : '#b0b0a0' }};">{{ $nProd }}</span>
+                        <span class="text-xs" style="color:#9a9a8a;">{{ $nProd === 1 ? 'producto' : 'productos' }}</span>
+                    </td>
+                    <td class="px-5 py-4">
                         @if($t->activo && $vigenteHoy)
                             <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-700">Vigente</span>
                         @elseif($t->activo && $programada)
@@ -155,6 +157,13 @@
                     </td>
                     <td class="px-5 py-4">
                         <div class="flex justify-end gap-2">
+                            @if($t->activo)
+                            <button type="button" @click='abrirAsignar({!! $tarifaJson !!})'
+                                    class="px-3 py-1.5 rounded-lg text-xs font-bold transition hover:opacity-90"
+                                    style="background:#faf5ff; color:#71277a; border:1px solid #e9d5ff;">
+                                Asignar productos
+                            </button>
+                            @endif
                             <button type="button" @click='abrirEditar({!! $tarifaJson !!})'
                                     class="px-3 py-1.5 rounded-lg text-xs font-bold border hover:bg-gray-50 transition"
                                     style="border-color:#e7e0cc; color:#5a5a4f;">
@@ -171,7 +180,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="5" class="px-5 py-10 text-center text-sm" style="color:#9a9a8a;">No hay tarifas de IVA registradas.</td>
+                    <td colspan="6" class="px-5 py-10 text-center text-sm" style="color:#9a9a8a;">No hay tarifas de IVA registradas.</td>
                 </tr>
             @endforelse
             </tbody>
@@ -182,7 +191,7 @@
     <div x-show="modalCrear" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,.45);"
          @click.self="modalCrear = false">
         <form method="POST" action="{{ route('superadmin.productos.tarifas-iva.store') }}"
-              class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4">
+              class="bg-white rounded-2xl shadow-xl w-full max-w-3xl p-6 space-y-4 max-h-[92vh] overflow-y-auto">
             @csrf
             <h2 class="text-lg font-extrabold">Nueva tarifa de IVA</h2>
 
@@ -214,6 +223,57 @@
                 <label class="block text-sm font-semibold mb-1.5">Descripción</label>
                 <input type="text" name="descripcion" value="{{ old('_editing_id') ? '' : old('descripcion') }}" maxlength="255"
                        class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+            </div>
+
+            {{-- Lista de productos con casillas (lo marcado se envía aunque el buscador lo oculte) --}}
+            <div>
+                <template x-for="id in seleccion" :key="id"><input type="hidden" name="productos[]" :value="id"></template>
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <label class="block text-sm font-semibold">Productos a los que aplica <span class="text-xs font-normal text-gray-400">(opcional)</span></label>
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full" style="background:#faf5ff; color:#71277a;"
+                          x-text="seleccion.length === 1 ? '1 seleccionado' : `${seleccion.length} seleccionados`"></span>
+                </div>
+                <div class="relative mb-2">
+                    <input type="text" x-model="busquedaProd" placeholder="Busca el producto o el proveedor..."
+                           class="w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                    <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                </div>
+                <div class="flex gap-3 mb-1.5 text-[11px] font-bold">
+                    <button type="button" @click="marcarVisibles(true)" class="hover:underline" style="color:#71277a;">Marcar todos</button>
+                    <button type="button" @click="marcarVisibles(false)" class="hover:underline" style="color:#9a9a8a;">Desmarcar</button>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-h-72 overflow-y-auto p-0.5">
+                    <template x-for="p in productosFiltrados" :key="p.id">
+                        <button type="button" @click="alternar(p.id)"
+                                :class="marcado(p.id) ? 'ring-2 ring-yellow-200' : 'hover:border-purple-300'"
+                                class="rounded-xl border overflow-hidden text-left transition hover:shadow-md relative"
+                                :style="marcado(p.id) ? 'border-color:#fdc300; background:#fffbeb;' : 'border-color:#f3f0e8;'">
+                            <span x-show="marcado(p.id)"
+                                  class="absolute top-1.5 right-1.5 z-10 w-5 h-5 rounded-full flex items-center justify-center shadow-sm"
+                                  style="background:#fdc300; color:#71277a;">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
+                            </span>
+                            <template x-if="asignar.abierto && p.tarifa_hoy_id === asignar.id">
+                                <span class="absolute top-1.5 left-1.5 z-10 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-green-100 text-green-700 shadow-sm">Ya la usa</span>
+                            </template>
+                            <div class="h-16 flex items-center justify-center" style="background:#f7f5ee;">
+                                <template x-if="p.imagen"><img :src="p.imagen" :alt="p.nombre" class="h-full w-full object-cover"></template>
+                                <template x-if="!p.imagen"><span class="text-2xl font-extrabold" style="color:#c9c2a8;" x-text="p.nombre.charAt(0).toUpperCase()"></span></template>
+                            </div>
+                            <div class="px-2.5 py-2">
+                                <p class="text-xs font-bold leading-tight" x-text="p.nombre"></p>
+                                <p class="text-[10px] mt-0.5 font-semibold truncate" :style="p.proveedor ? 'color:#71277a;' : 'color:#9a9a8a;'" x-text="p.proveedor || 'Sin proveedor'"></p>
+                                <span class="inline-block mt-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full" style="background:#faf5ff; color:#71277a;"
+                                      x-text="`IVA actual ${fmtPct(p.iva_hoy)}`"></span>
+                                <p x-show="p.programada" class="text-[9px] mt-0.5 font-semibold" style="color:#1d4ed8;"
+                                   x-text="p.programada ? `Desde ${p.programada.fecha}: ${fmtPct(p.programada.porcentaje)}` : ''"></p>
+                                <p x-show="!p.activo" class="text-[9px] mt-0.5 font-semibold" style="color:#9a9a8a;">Inactivo</p>
+                            </div>
+                        </button>
+                    </template>
+                </div>
+                <p x-show="!productosFiltrados.length" class="px-3 py-4 text-center text-xs" style="color:#9a9a8a;">No se encontraron productos.</p>
+                <p class="text-[11px] mt-1" style="color:#9a9a8a;">Toca un producto para marcarlo o desmarcarlo. Los marcados usarán esta tarifa desde la fecha de vigencia.</p>
             </div>
 
             <div class="flex justify-end gap-2 pt-2">
@@ -257,6 +317,98 @@
             <div class="flex justify-end gap-2 pt-2">
                 <button type="button" @click="modalEditar = false" class="px-4 py-2 rounded-xl font-bold text-sm border" style="border-color:#e7e0cc; color:#5a5a4f;">Cancelar</button>
                 <button type="submit" class="px-5 py-2 rounded-xl font-bold text-sm" style="background:#fdc300; color:#71277a;">Guardar</button>
+            </div>
+        </form>
+    </div>
+
+
+    {{-- MODAL ASIGNAR PRODUCTOS --}}
+    <div x-show="asignar.abierto" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,.45);"
+         @click.self="asignar.abierto = false">
+        <form method="POST" :action="'{{ url('superadmin/productos/tarifas-iva') }}/' + asignar.id + '/productos'"
+              class="bg-white rounded-2xl shadow-xl w-full max-w-3xl p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+            @csrf
+            <input type="hidden" name="_asignando_id" :value="asignar.id">
+            <input type="hidden" name="_asignando_nombre" :value="asignar.nombre">
+            <input type="hidden" name="_asignando_pct" :value="asignar.porcentaje">
+            <div>
+                <h2 class="text-lg font-extrabold">Asignar productos a la tarifa</h2>
+                <div class="inline-flex items-center gap-2 mt-2 px-3 py-1.5 rounded-xl" style="background:#faf5ff;">
+                    <span class="text-base font-extrabold" style="color:#71277a;" x-text="fmtPct(asignar.porcentaje)"></span>
+                    <span class="text-sm font-semibold" style="color:#5a5a4f;" x-text="asignar.nombre"></span>
+                </div>
+            </div>
+
+            @if($errors->any() && old('_asignando_id'))
+                <div class="px-3 py-2 rounded-xl text-xs" style="background:#fef2f2; color:#991b1b;">
+                    @foreach($errors->all() as $e)<p>{{ $e }}</p>@endforeach
+                </div>
+            @endif
+
+            <div>
+                <label class="block text-sm font-semibold mb-1.5">Vigente desde <span class="text-red-500">*</span></label>
+                <input type="date" name="fecha_vigencia" value="{{ old('fecha_vigencia', now()->toDateString()) }}" min="{{ now()->toDateString() }}" required
+                       class="w-full px-4 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                <p class="text-[11px] mt-1" style="color:#9a9a8a;">
+                    Desde esta fecha las ventas de estos productos usan este IVA. Las ventas anteriores conservan el IVA con que se registraron.
+                </p>
+            </div>
+
+            {{-- Lista de productos con casillas (lo marcado se envía aunque el buscador lo oculte) --}}
+            <div>
+                <template x-for="id in seleccion" :key="id"><input type="hidden" name="productos[]" :value="id"></template>
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <label class="block text-sm font-semibold">Productos <span class="text-red-500">*</span></label>
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full" style="background:#faf5ff; color:#71277a;"
+                          x-text="seleccion.length === 1 ? '1 seleccionado' : `${seleccion.length} seleccionados`"></span>
+                </div>
+                <div class="relative mb-2">
+                    <input type="text" x-model="busquedaProd" placeholder="Busca el producto o el proveedor..."
+                           class="w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm outline-none" style="border-color:#e7e0cc; background:#fafafa;">
+                    <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                </div>
+                <div class="flex gap-3 mb-1.5 text-[11px] font-bold">
+                    <button type="button" @click="marcarVisibles(true)" class="hover:underline" style="color:#71277a;">Marcar todos</button>
+                    <button type="button" @click="marcarVisibles(false)" class="hover:underline" style="color:#9a9a8a;">Desmarcar</button>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-h-72 overflow-y-auto p-0.5">
+                    <template x-for="p in productosFiltrados" :key="p.id">
+                        <button type="button" @click="alternar(p.id)"
+                                :class="marcado(p.id) ? 'ring-2 ring-yellow-200' : 'hover:border-purple-300'"
+                                class="rounded-xl border overflow-hidden text-left transition hover:shadow-md relative"
+                                :style="marcado(p.id) ? 'border-color:#fdc300; background:#fffbeb;' : 'border-color:#f3f0e8;'">
+                            <span x-show="marcado(p.id)"
+                                  class="absolute top-1.5 right-1.5 z-10 w-5 h-5 rounded-full flex items-center justify-center shadow-sm"
+                                  style="background:#fdc300; color:#71277a;">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
+                            </span>
+                            <template x-if="asignar.abierto && p.tarifa_hoy_id === asignar.id">
+                                <span class="absolute top-1.5 left-1.5 z-10 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-green-100 text-green-700 shadow-sm">Ya la usa</span>
+                            </template>
+                            <div class="h-16 flex items-center justify-center" style="background:#f7f5ee;">
+                                <template x-if="p.imagen"><img :src="p.imagen" :alt="p.nombre" class="h-full w-full object-cover"></template>
+                                <template x-if="!p.imagen"><span class="text-2xl font-extrabold" style="color:#c9c2a8;" x-text="p.nombre.charAt(0).toUpperCase()"></span></template>
+                            </div>
+                            <div class="px-2.5 py-2">
+                                <p class="text-xs font-bold leading-tight" x-text="p.nombre"></p>
+                                <p class="text-[10px] mt-0.5 font-semibold truncate" :style="p.proveedor ? 'color:#71277a;' : 'color:#9a9a8a;'" x-text="p.proveedor || 'Sin proveedor'"></p>
+                                <span class="inline-block mt-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full" style="background:#faf5ff; color:#71277a;"
+                                      x-text="`IVA actual ${fmtPct(p.iva_hoy)}`"></span>
+                                <p x-show="p.programada" class="text-[9px] mt-0.5 font-semibold" style="color:#1d4ed8;"
+                                   x-text="p.programada ? `Desde ${p.programada.fecha}: ${fmtPct(p.programada.porcentaje)}` : ''"></p>
+                                <p x-show="!p.activo" class="text-[9px] mt-0.5 font-semibold" style="color:#9a9a8a;">Inactivo</p>
+                            </div>
+                        </button>
+                    </template>
+                </div>
+                <p x-show="!productosFiltrados.length" class="px-3 py-4 text-center text-xs" style="color:#9a9a8a;">No se encontraron productos.</p>
+                
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" @click="asignar.abierto = false" class="px-4 py-2 rounded-xl font-bold text-sm border" style="border-color:#e7e0cc; color:#5a5a4f;">Cancelar</button>
+                <button type="submit" :disabled="!seleccion.length" :class="!seleccion.length && 'opacity-50 cursor-not-allowed'"
+                        class="px-5 py-2 rounded-xl font-bold text-sm" style="background:#fdc300; color:#71277a;">Asignar</button>
             </div>
         </form>
     </div>
@@ -328,4 +480,40 @@
         </div>
     </div>
 </div>
+<script>
+// Estado de la pantalla (fuera del atributo x-data para que las comillas de los datos no lo corten)
+function tarifasIva() {
+    return {
+        modalCrear: {{ Js::from($errors->any() && !old('_editing_id') && !old('_asignando_id')) }},
+        modalEditar: {{ Js::from($errors->any() && (bool) old('_editing_id')) }},
+        editando: { id: {{ Js::from(old('_editing_id')) }}, nombre: {{ Js::from(old('nombre', '')) }}, descripcion: {{ Js::from(old('descripcion', '')) }}, porcentaje: '' },
+        confirmar: { abierto: false, activo: true, url: '', nombre: '', porcentaje: '' },
+        abrirEditar(t) { this.editando = { id: t.id, nombre: t.nombre, descripcion: t.descripcion ?? '', porcentaje: t.porcentaje }; this.modalEditar = true; },
+
+        // ── Asignación de productos ──
+        productos: {{ Js::from($productosJs) }},
+        busquedaProd: '',
+        seleccion: {{ Js::from(array_map('intval', (array) old('productos', []))) }},
+        asignar: { abierto: {{ Js::from((bool) old('_asignando_id')) }}, id: {{ Js::from(old('_asignando_id') ? (int) old('_asignando_id') : null) }}, nombre: {{ Js::from(old('_asignando_nombre', '')) }}, porcentaje: {{ Js::from(old('_asignando_pct', '')) }} },
+        norm(t) { return String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); },
+        get productosFiltrados() {
+            const q = this.norm(this.busquedaProd.trim());
+            return q ? this.productos.filter(p => this.norm(p.nombre + ' ' + (p.proveedor || '')).includes(q)) : this.productos;
+        },
+        marcado(id) { return this.seleccion.includes(id); },
+        alternar(id) { this.seleccion = this.marcado(id) ? this.seleccion.filter(x => x !== id) : [...this.seleccion, id]; },
+        marcarVisibles(valor) {
+            const ids = this.productosFiltrados.map(p => p.id);
+            this.seleccion = valor ? [...new Set([...this.seleccion, ...ids])] : this.seleccion.filter(id => !ids.includes(id));
+        },
+        abrirCrear() { this.seleccion = []; this.busquedaProd = ''; this.modalCrear = true; },
+        abrirAsignar(t) {
+            this.asignar = { abierto: true, id: t.id, nombre: t.nombre, porcentaje: parseFloat(t.porcentaje) };
+            this.seleccion = [];
+            this.busquedaProd = '';
+        },
+        fmtPct(v) { return parseFloat(v) + '%'; },
+    };
+}
+</script>
 </x-superadmin-layout>

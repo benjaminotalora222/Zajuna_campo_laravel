@@ -380,25 +380,6 @@
                     <p class="text-[11px] mt-1" style="color:#9a9a8a;">Selecciona la unidad de medida.</p>
                 </div>
 
-                {{-- Tarifa IVA Sugerida --}}
-                <div>
-                    <label class="flex items-center gap-1.5 text-sm font-semibold mb-1.5" style="color:#1c2b16;">
-                        IVA (%) <span id="ivaRequerido" style="color:#ef4444;">*</span>
-                        <svg id="ivaCandado" class="w-3.5 h-3.5 hidden" style="color:#9a9a8a;" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                            <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                        </svg>
-                    </label>
-                    <select name="iva" id="inputIva" required
-                            class="w-full px-4 py-3 rounded-xl border text-sm outline-none disabled:cursor-not-allowed disabled:text-gray-500"
-                            style="border-color:#e7e0cc; background:#fafafa;">
-                        <option value="" disabled selected>Selecciona el IVA...</option>
-                        @foreach(\App\Models\TarifaIva::vigentesEn(today())->orderBy('porcentaje')->get() as $tarifaIva)
-                            <option value="{{ (float) $tarifaIva->porcentaje }}">{{ (float) $tarifaIva->porcentaje }}% ({{ $tarifaIva->nombre }})</option>
-                        @endforeach
-                    </select>
-                    <p id="ivaAyuda" class="text-[11px] mt-1" style="color:#9a9a8a;">Se define al crear el producto y después no se puede cambiar.</p>
-                </div>
-
                 {{-- Stock mínimo (alertas) — el stock real viene de lotes/movimientos --}}
                 <div class="col-span-2 sm:col-span-1">
                     <label class="block text-sm font-semibold mb-1.5" style="color:#1c2b16;">Stock mínimo de alerta</label>
@@ -1129,9 +1110,6 @@ function abrirModalCrear() {
     document.getElementById('inputStockMinimo').value = '';
     document.getElementById('inputCodigoBarras').value = '';
     document.getElementById('inputDiasPerecedero').value = '';
-    document.getElementById('inputIva').querySelectorAll('option[data-no-vigente]').forEach(o => o.remove());
-    document.getElementById('inputIva').value = '';
-    bloquearIva(false);
     document.getElementById('inputActivo').checked = true;
     document.getElementById('inputProveedorId').value = '';
     document.getElementById('inputProveedorNombre').value = '';
@@ -1172,17 +1150,6 @@ function abrirModalEditar(p) {
     document.getElementById('inputStockMinimo').value    = p.stockMinimo !== null ? p.stockMinimo : '';
     document.getElementById('inputCodigoBarras').value   = p.codigoBarras || '';
     document.getElementById('inputDiasPerecedero').value = p.diasPerecederoMax !== null ? p.diasPerecederoMax : '';
-    const ivaVal = p.iva !== null && p.iva !== undefined ? parseFloat(p.iva) : 0;
-    const ivaSelect = document.getElementById('inputIva');
-    ivaSelect.querySelectorAll('option[data-no-vigente]').forEach(o => o.remove());
-    if (![...ivaSelect.options].some(o => o.value !== '' && parseFloat(o.value) === ivaVal)) {
-        // Tarifa ya no vigente: se muestra para conservarla, pero no se ofrece a otros productos
-        const opt = new Option(`${ivaVal}%`, String(ivaVal));
-        opt.dataset.noVigente = '1';
-        ivaSelect.add(opt);
-    }
-    ivaSelect.value = [...ivaSelect.options].find(o => o.value !== '' && parseFloat(o.value) === ivaVal).value;
-    bloquearIva(true);
     document.getElementById('inputActivo').checked       = p.activo == 1 || p.activo === true;
     document.getElementById('inputCategoria').value      = p.categoria || '';
     const categoriaProducto = categoriasModulo.find(c => c.id == p.categoria_id) || categoriasModulo.find(c => c.nombre === p.categoria);
@@ -1204,19 +1171,6 @@ function abrirModalEditar(p) {
     abrirModal('modalForm');
 }
 
-/** El IVA se elige al crear el producto; al editar queda bloqueado. */
-function bloquearIva(bloquear) {
-    const sel = document.getElementById('inputIva');
-    sel.disabled = bloquear;
-    sel.required = !bloquear;
-    sel.style.background = bloquear ? '#f3f0e8' : '#fafafa';
-    document.getElementById('ivaCandado').classList.toggle('hidden', !bloquear);
-    document.getElementById('ivaRequerido').classList.toggle('hidden', bloquear);
-    document.getElementById('ivaAyuda').textContent = bloquear
-        ? 'El IVA se definió al crear el producto y no se puede editar.'
-        : 'Se define al crear el producto y después no se puede cambiar.';
-}
-
 function abrirModalEliminar(id, nombre) {
     document.getElementById('eliminarNombre').textContent = nombre;
     document.getElementById('formEliminar').action = '/superadmin/productos/' + id;
@@ -1233,7 +1187,6 @@ function abrirModalEliminar(id, nombre) {
         document.getElementById('inputStockMinimo').value = @json(old('stockMinimo', ''));
         document.getElementById('inputCodigoBarras').value = @json(old('codigoBarras', ''));
         document.getElementById('inputDiasPerecedero').value = @json(old('diasPerecederoMax', ''));
-        document.getElementById('inputIva').value = @json(old('iva', ''));
         document.getElementById('inputCategoria').value = @json(old('categoria', ''));
         document.getElementById('inputCategoriaId').value = @json(old('categoria_id', ''));
         const oldPrvId = @json(old('proveedor_id', ''));

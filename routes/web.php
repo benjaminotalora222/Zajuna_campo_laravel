@@ -178,6 +178,7 @@ Route::middleware(['auth', 'role:1'])->prefix('superadmin')->name('superadmin.')
     Route::post('productos/tarifas-iva', [TarifaIvaController::class, 'store'])->name('productos.tarifas-iva.store');
     Route::put('productos/tarifas-iva/{tarifa}', [TarifaIvaController::class, 'update'])->name('productos.tarifas-iva.update');
     Route::patch('productos/tarifas-iva/{tarifa}/toggle', [TarifaIvaController::class, 'toggleActivo'])->name('productos.tarifas-iva.toggle');
+    Route::post('productos/tarifas-iva/{tarifa}/productos', [TarifaIvaController::class, 'asignarProductos'])->name('productos.tarifas-iva.productos');
 
     // ── Módulo Ventas ──
     Route::get('ventas/dashboard', [VentaController::class, 'dashboard'])->name('ventas.dashboard');

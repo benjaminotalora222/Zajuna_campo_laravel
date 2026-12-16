@@ -826,7 +826,12 @@
 
 {{-- Datos de productos para JS --}}
 @php
-$productosJs = $productos->map(function($p) {
+// Historial de IVA por producto (fecha de vigencia → %), para mostrar el IVA según la fecha de la venta
+$historialIva = \App\Models\ProductoTarifaIva::whereIn('producto_id', $productos->pluck('id'))
+    ->orderByDesc('fecha_vigencia')->orderByDesc('id')
+    ->get(['producto_id', 'porcentaje', 'fecha_vigencia'])
+    ->groupBy('producto_id');
+$productosJs = $productos->map(function($p) use ($historialIva) {
     return [
         'id'     => $p->id,
         'nombre' => $p->nombre,
@@ -834,6 +839,7 @@ $productosJs = $productos->map(function($p) {
         'unidad' => $p->unidad,
         'stock'  => $p->stock_calculado,
         'iva'    => (float)($p->iva ?? 0),
+        'ivas'   => ($historialIva[$p->id] ?? collect())->map(fn($a) => ['desde' => $a->fecha_vigencia->toDateString(), 'pct' => (float) $a->porcentaje])->values(),
     ];
 })->values()->toJson();
 @endphp
@@ -861,10 +867,41 @@ function cerrarModal(id) {
     }
 });
 
+/** IVA del producto vigente en la fecha de la venta (asignación más reciente <= fecha). */
+function ivaProducto(id) {
+    const prod = PRODUCTOS.find(p => p.id == id);
+    if (!prod) return 0;
+    const fecha = document.getElementById('inputFechaVenta')?.value || new Date().toISOString().slice(0, 10);
+    if (prod.ivas && prod.ivas.length) {
+        const a = prod.ivas.find(x => x.desde <= fecha);
+        return a ? a.pct : 0;
+    }
+    return prod.iva ?? 0;
+}
+
+/** Ítems que conservan el IVA con que ya se vendieron (al editar una venta). */
+const IVA_FIJO = new Set();
+
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('inputFechaVenta')?.addEventListener('change', () => {
+        document.querySelectorAll('[id^="porcentajeIvaFinal_"]').forEach(inp => {
+            const i = inp.id.split('_')[1];
+            if (IVA_FIJO.has(String(i))) return;
+            const sel = document.querySelector(`select[name="items[${i}][idProducto]"]`);
+            if (sel && sel.value) setIvaValue(i, ivaProducto(sel.value));
+        });
+        recalcularTotal();
+    });
+});
+
 function buildSelectOptions(selectedId = null) {
     let opts = '<option value="">Selecciona producto...</option>';
     PRODUCTOS.forEach(p => {
-        opts += `<option value="${p.id}" data-precio="${p.precio}" data-unidad="${p.unidad || ''}" data-stock="${p.stock}" data-iva="${p.iva ?? 0}" ${p.id == selectedId ? 'selected' : ''}>${p.nombre} (Stock: ${p.stock ?? 0} ${p.unidad ?? ''})</option>`;
+        // Todos los productos activos aparecen; los que no tienen stock se marcan "Sin stock"
+        // (el servidor no deja vender más de lo disponible)
+        const sinStock = (parseInt(p.stock) || 0) <= 0;
+        const etiqueta = sinStock ? `${p.nombre} — Sin stock` : `${p.nombre} (Stock: ${p.stock ?? 0} ${p.unidad ?? ''})`;
+        opts += `<option value="${p.id}" data-precio="${p.precio}" data-unidad="${p.unidad || ''}" data-stock="${p.stock}" data-iva="${p.iva ?? 0}" ${p.id == selectedId ? 'selected' : ''}>${etiqueta}</option>`;
     });
     return opts;
 }
@@ -921,7 +958,7 @@ function agregarItem(idProducto = null, cantidad = 1, precio = '', porcentajeIva
         <div class="col-span-6 sm:col-span-2">
             <label class="block text-[11px] font-bold text-gray-500 sm:hidden mb-1">IVA (%)</label>
             <input type="hidden" name="items[${i}][porcentaje_iva]" id="porcentajeIvaFinal_${i}" value="0">
-            <div id="ivaTexto_${i}" title="El IVA se definió al crear el producto y no se puede cambiar"
+            <div id="ivaTexto_${i}" title="El IVA viene de la tarifa asignada al producto, vigente en la fecha de la venta"
                  class="w-full px-2 py-2 rounded-lg border text-xs text-center font-bold flex items-center justify-center gap-1 cursor-not-allowed select-none"
                  style="border-color:#e7e0cc; background:#f3f0e8; color:#5a5a4f;">
                 <svg class="w-3 h-3 shrink-0 opacity-60" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
@@ -948,11 +985,9 @@ function agregarItem(idProducto = null, cantidad = 1, precio = '', porcentajeIva
     let ivaInicial = 0;
     if (porcentajeIva !== null && porcentajeIva !== undefined) {
         ivaInicial = porcentajeIva;
+        IVA_FIJO.add(String(i));
     } else if (idProducto) {
-        const prod = PRODUCTOS.find(p => p.id == idProducto);
-        if (prod && prod.iva !== undefined) {
-            ivaInicial = prod.iva;
-        }
+        ivaInicial = ivaProducto(idProducto);
     }
     setIvaValue(i, ivaInicial);
 
@@ -982,7 +1017,8 @@ function onProductoChange(sel, i, updateIva = true) {
 
     if (updateIva && opt && opt.value) {
         // El IVA es el del producto (no editable)
-        setIvaValue(i, parseFloat(iva) || 0);
+        IVA_FIJO.delete(String(i));
+        setIvaValue(i, parseFloat(ivaProducto(opt.value)) || 0);
     }
 
     const stockEl = document.getElementById(`stock_${i}`);
@@ -1059,6 +1095,7 @@ function limpiarItems() {
     document.getElementById('itemsContainer').innerHTML = '';
     document.getElementById('itemsVacioMsg').classList.remove('hidden');
     itemIndex = 0;
+    IVA_FIJO.clear();
     recalcularTotal();
 }
 

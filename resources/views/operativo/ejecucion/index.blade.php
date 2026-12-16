@@ -37,7 +37,7 @@
             <h1 class="text-2xl font-extrabold leading-tight">Tareas y Avances</h1>
             <p class="text-sm mt-1" style="color:#5a5a4f;">Gestiona las tareas de tus proyectos y da seguimiento a los avances del equipo.</p>
         </div>
-        <div class="flex items-center gap-2 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap" data-refrescar="encabezado">
             {{-- Botón Notificar por Correo --}}
             <form id="formNotificarPendientesOp" method="POST" action="{{ route('operativo.tareas.notificar-pendientes') }}" class="inline-block">
                 @csrf
@@ -122,7 +122,7 @@
     </form>
 
     {{-- STATS --}}
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6" data-refrescar="stats">
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-center gap-3">
             <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background:#f3f0e8;">
                 <svg class="w-5 h-5" style="color:#5a5a4f;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -196,7 +196,7 @@
     </div>
 
     {{-- KANBAN --}}
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5" data-refrescar="tablero">
 
         @php
         $columnaConfig = [
@@ -301,11 +301,12 @@
                         @php
                             $totalItems = $tarea->items->count();
                             $hechosItems = $tarea->items->where('completado', true)->count();
-                            $pctItems = $totalItems ? (int) round($hechosItems * 100 / $totalItems) : ($estado === 'completada' ? 100 : null);
+                            // Avance según el estado de la tarea: Por iniciar 1 % · En progreso 50 % · Completada 100 %
+                            $pctItems = ['por_iniciar' => 1, 'en_progreso' => 50, 'completada' => 100][$estado] ?? null;
                             $colorItems = $estado === 'completada' ? '#39a900' : ($estado === 'en_progreso' ? '#fdc300' : '#c4b5fd');
                         @endphp
                         @if($pctItems !== null)
-                        <div class="flex items-center gap-1.5" title="{{ $totalItems ? "$hechosItems de $totalItems pendientes hechos" : 'Completada' }}">
+                        <div class="flex items-center gap-1.5" title="{{ $totalItems ? "$hechosItems de $totalItems pendientes hechos · " : '' }}Avance {{ $pctItems }}%">
                             @if($totalItems)
                             <span class="inline-flex items-center gap-0.5 text-[11px] font-bold" style="color:{{ $estado === 'completada' ? '#166534' : '#5a5a4f' }};">
                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg>
@@ -490,6 +491,29 @@ const R = {
 // ── Drag & Drop ───────────────────────────────────────────────
 let draggingId = null;
 
+// ── Refrescar el tablero sin recargar la página ─────────────────
+// Trae de nuevo esta misma pantalla y reemplaza solo las zonas marcadas con data-refrescar
+// (encabezado, estadísticas, tablero y Centro de Alertas).
+let tabAlertas = 'vencidas';
+let refrescoSeq = 0;
+async function refrescarTablero() {
+    const seq = ++refrescoSeq;
+    try {
+        const res = await fetch(location.href, { headers: { 'Accept': 'text/html' }, cache: 'no-store' });
+        if (!res.ok) throw new Error(res.status);
+        const html = await res.text();
+        if (seq !== refrescoSeq) return;           // llegó una actualización más nueva
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        document.querySelectorAll('[data-refrescar]').forEach(el => {
+            const nuevo = doc.querySelector(`[data-refrescar="${el.dataset.refrescar}"]`);
+            if (nuevo) el.innerHTML = nuevo.innerHTML;
+        });
+        cambiarTabAlertas(tabAlertas);
+    } catch (e) {
+        location.reload();
+    }
+}
+
 function onDragStart(event, id) {
     draggingId = id;
     event.dataTransfer.effectAllowed = 'move';
@@ -541,23 +565,11 @@ async function onDrop(event, nuevoEstado) {
         body: JSON.stringify({ estado: nuevoEstado }),
     });
 
+    draggingId = null;
     let data = {};
     try { data = await res.json(); } catch (e) {}
-    if (!data.ok) {
-        avisoTablero(data.message || 'No se pudo mover la tarea.');
-        setTimeout(() => location.reload(), 2500);
-    } else if ((data.estado && data.estado !== nuevoEstado) || parseInt(card.dataset.items || 0) > 0) {
-        location.reload();
-    } else {
-        document.querySelectorAll('.kanban-col').forEach(c => {
-            const estado = c.dataset.estado;
-            const count = c.querySelectorAll('[data-id]').length;
-            const badge = document.querySelector(`#badge-${estado}`);
-            if (badge) badge.textContent = count;
-        });
-    }
-
-    draggingId = null;
+    if (!data.ok) avisoTablero(data.message || 'No se pudo mover la tarea.');
+    refrescarTablero();
 }
 
 // ── Lista de pendientes (tipo Trello) ──────────────────────────
@@ -617,6 +629,7 @@ async function llamarLista(url, method, body = null) {
     }
     itemsTarea = data.items;
     listaCambio = true;
+    refrescarTablero();
     pintarLista();
     return data;
 }
@@ -741,6 +754,7 @@ async function llamarResponsables(url, method, body = null) {
     if (!res.ok || !data.ok) { errorModal(data.message || 'No se pudo actualizar los responsables.'); return null; }
     respTarea = data.responsables;
     listaCambio = true;
+    refrescarTablero();
     pintarResponsablesTarea();
     return data;
 }
@@ -755,7 +769,7 @@ function cerrarModal() {
     document.getElementById('modalForm').classList.remove('flex');
     document.body.style.overflow = '';
     tareaActualId = null;
-    if (listaCambio) location.reload();
+    listaCambio = false;
 }
 document.getElementById('modalForm').addEventListener('click', function(e) {
     if (e.target === this) cerrarModal();
@@ -874,8 +888,10 @@ async function guardarTarea() {
     try { data = await res.json(); } catch(e) {}
 
     if (res.ok && data.ok) {
+        const editando = !!tareaActualId;
         cerrarModal();
-        location.reload();
+        refrescarTablero();
+        avisoTablero(data.message || (editando ? 'Tarea actualizada correctamente.' : 'Tarea creada correctamente.'), true);
     } else {
         let msg = data.message || 'Error al guardar la tarea.';
         if (data.errors) {
@@ -899,7 +915,7 @@ async function eliminarTareaConfirmado() {
         headers: { 'X-CSRF-TOKEN': R.csrf, 'X-Requested-With': 'XMLHttpRequest' },
     });
     const data = await res.json();
-    if (data.ok) { cerrarModal(); location.reload(); }
+    if (data.ok) { cerrarModal(); refrescarTablero(); avisoTablero(data.message || 'Tarea eliminada correctamente.', true); }
 }
 
 function cancelarEliminar() {
@@ -921,6 +937,7 @@ function cerrarModalAlertas() {
 }
 
 function cambiarTabAlertas(tab) {
+    tabAlertas = tab;
     const tabV = document.getElementById('tabContentVencidas');
     const tabP = document.getElementById('tabContentProximas');
     const btnV = document.getElementById('tabBtnVencidas');
@@ -951,7 +968,8 @@ async function marcarCompletadaRapido(id) {
     });
     const data = await res.json();
     if (data.ok) {
-        location.reload();
+        refrescarTablero();
+        avisoTablero('La tarea se marcó como completada.', true);
     } else {
         avisoTablero(data.message || 'Error al actualizar estado.');
     }
@@ -960,7 +978,7 @@ async function marcarCompletadaRapido(id) {
 
 {{-- ══ MODAL CENTRO DE ALERTAS ══════════════════════════════════ --}}
 <div id="modalCentroAlertas" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background:rgba(0,0,0,0.55);" onclick="if(event.target===this) cerrarModalAlertas()">
-    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden" onclick="event.stopPropagation()">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden" onclick="event.stopPropagation()" data-refrescar="alertas">
         
         {{-- Header del modal --}}
         <div class="px-7 py-5 border-b flex items-center justify-between bg-white shrink-0" style="border-color:#f3f0e8;">

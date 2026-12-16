@@ -20,6 +20,19 @@
     </div>
     @endif
 
+    {{-- ALERTA ERRORES DE VALIDACIÓN --}}
+    @if($errors->any())
+    <div class="px-4 py-3 rounded-xl mb-6 text-sm" role="alert"
+         style="background:#fef2f2; border:1px solid #fca5a5; color:#991b1b;">
+        <p class="font-bold mb-1">No se guardaron los cambios. Revisa lo siguiente:</p>
+        <ul class="list-disc pl-5 space-y-0.5">
+            @foreach($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
+    @endif
+
     {{-- TABS --}}
     <div x-data="{ tab: 'general' }">
 
@@ -94,9 +107,10 @@
                                 <div>
                                     <p class="text-sm font-semibold">Nombre de la Plataforma</p>
                                     <p class="text-xs mt-0.5" style="color:#5a5a4f;">Este nombre se mostrará en todo el sistema.</p>
+                                    @error('nombre_plataforma')<p class="text-xs font-semibold mt-1" style="color:#dc2626;">{{ $message }}</p>@enderror
                                 </div>
                                 <input type="text" name="nombre_plataforma"
-                                       value="{{ $config['nombre_plataforma'] ?? 'Zajuna Go' }}"
+                                       value="{{ old('nombre_plataforma', $config['nombre_plataforma'] ?? 'Zajuna Go') }}"
                                        class="w-56 px-3 py-2 rounded-xl border text-sm outline-none transition"
                                        style="border-color:#e7e0cc; background:#fafafa;"
                                        onfocus="this.style.borderColor='#39a900';this.style.boxShadow='0 0 0 3px rgba(57,169,0,0.1)'"
@@ -108,6 +122,7 @@
                                 <div>
                                     <p class="text-sm font-semibold">Zona Horaria</p>
                                     <p class="text-xs mt-0.5" style="color:#5a5a4f;">Selecciona la zona horaria predeterminada para la plataforma.</p>
+                                    @error('zona_horaria')<p class="text-xs font-semibold mt-1" style="color:#dc2626;">{{ $message }}</p>@enderror
                                 </div>
                                 <select name="zona_horaria"
                                         class="w-56 px-3 py-2 rounded-xl border text-sm outline-none transition"
@@ -125,6 +140,7 @@
                                 <div>
                                     <p class="text-sm font-semibold">Idioma</p>
                                     <p class="text-xs mt-0.5" style="color:#5a5a4f;">Selecciona el idioma predeterminado para la plataforma.</p>
+                                    @error('idioma')<p class="text-xs font-semibold mt-1" style="color:#dc2626;">{{ $message }}</p>@enderror
                                 </div>
                                 <select name="idioma"
                                         class="w-56 px-3 py-2 rounded-xl border text-sm outline-none transition"

@@ -229,6 +229,20 @@ class UsuarioController extends Controller
         $this->soloSuperadmin();
         $usuario->update(['activo' => !$usuario->activo]);
 
+        // Igual que en "Editar": si es proveedor, su registro en la tabla proveedor
+        // sigue el mismo estado (si no, el login lo trata como inactivo).
+        if ((int) $usuario->role_id === 3) {
+            $proveedor = ($usuario->proveedor_id ? Proveedor::find($usuario->proveedor_id) : null)
+                ?? Proveedor::where('correo', $usuario->email)->first();
+
+            if ($proveedor) {
+                $proveedor->update(['estado' => $usuario->activo]);
+                if (!$usuario->proveedor_id) {
+                    $usuario->update(['proveedor_id' => $proveedor->id]);
+                }
+            }
+        }
+
         if (request()->expectsJson()) {
             return response()->json(['ok' => true, 'activo' => $usuario->activo]);
         }

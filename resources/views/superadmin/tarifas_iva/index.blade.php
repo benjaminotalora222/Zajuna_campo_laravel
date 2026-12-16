@@ -2,37 +2,7 @@
 
 <x-superadmin-layout :title="$title">
 <div class="px-8 py-8 max-w-screen-xl mx-auto" style="color:#1c2b16;"
-     x-data="{
-        modalCrear: {{ $errors->any() && !old('_editing_id') && !old('_asignando_id') ? 'true' : 'false' }},
-        modalEditar: {{ $errors->any() && old('_editing_id') ? 'true' : 'false' }},
-        editando: { id: {{ json_encode(old('_editing_id')) }}, nombre: {{ json_encode(old('nombre', '')) }}, descripcion: {{ json_encode(old('descripcion', '')) }}, porcentaje: '' },
-        confirmar: { abierto: false, activo: true, url: '', nombre: '', porcentaje: '' },
-        abrirEditar(t) { this.editando = { id: t.id, nombre: t.nombre, descripcion: t.descripcion ?? '', porcentaje: t.porcentaje }; this.modalEditar = true; },
-
-        // ── Asignación de productos ──
-        productos: @json($productosJs),
-        busquedaProd: '',
-        seleccion: @json(array_map('intval', (array) old('productos', []))),
-        asignar: { abierto: {{ old('_asignando_id') ? 'true' : 'false' }}, id: {{ json_encode(old('_asignando_id')) }}, nombre: {{ json_encode(old('_asignando_nombre', '')) }}, porcentaje: {{ json_encode(old('_asignando_pct', '')) }} },
-        norm(t) { return String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); },
-        get productosFiltrados() {
-            const q = this.norm(this.busquedaProd.trim());
-            return q ? this.productos.filter(p => this.norm(p.nombre).includes(q)) : this.productos;
-        },
-        marcado(id) { return this.seleccion.includes(id); },
-        alternar(id) { this.seleccion = this.marcado(id) ? this.seleccion.filter(x => x !== id) : [...this.seleccion, id]; },
-        marcarVisibles(valor) {
-            const ids = this.productosFiltrados.map(p => p.id);
-            this.seleccion = valor ? [...new Set([...this.seleccion, ...ids])] : this.seleccion.filter(id => !ids.includes(id));
-        },
-        abrirCrear() { this.seleccion = []; this.busquedaProd = ''; this.modalCrear = true; },
-        abrirAsignar(t) {
-            this.asignar = { abierto: true, id: t.id, nombre: t.nombre, porcentaje: parseFloat(t.porcentaje) };
-            this.seleccion = [];
-            this.busquedaProd = '';
-        },
-        fmtPct(v) { return parseFloat(v) + '%'; }
-     }">
+     x-data="tarifasIva()">
 
     @include('superadmin.productos._pestanas')
 
@@ -486,4 +456,40 @@
         </div>
     </div>
 </div>
+<script>
+// Estado de la pantalla (fuera del atributo x-data para que las comillas de los datos no lo corten)
+function tarifasIva() {
+    return {
+        modalCrear: {{ Js::from($errors->any() && !old('_editing_id') && !old('_asignando_id')) }},
+        modalEditar: {{ Js::from($errors->any() && (bool) old('_editing_id')) }},
+        editando: { id: {{ Js::from(old('_editing_id')) }}, nombre: {{ Js::from(old('nombre', '')) }}, descripcion: {{ Js::from(old('descripcion', '')) }}, porcentaje: '' },
+        confirmar: { abierto: false, activo: true, url: '', nombre: '', porcentaje: '' },
+        abrirEditar(t) { this.editando = { id: t.id, nombre: t.nombre, descripcion: t.descripcion ?? '', porcentaje: t.porcentaje }; this.modalEditar = true; },
+
+        // ── Asignación de productos ──
+        productos: {{ Js::from($productosJs) }},
+        busquedaProd: '',
+        seleccion: {{ Js::from(array_map('intval', (array) old('productos', []))) }},
+        asignar: { abierto: {{ Js::from((bool) old('_asignando_id')) }}, id: {{ Js::from(old('_asignando_id') ? (int) old('_asignando_id') : null) }}, nombre: {{ Js::from(old('_asignando_nombre', '')) }}, porcentaje: {{ Js::from(old('_asignando_pct', '')) }} },
+        norm(t) { return String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); },
+        get productosFiltrados() {
+            const q = this.norm(this.busquedaProd.trim());
+            return q ? this.productos.filter(p => this.norm(p.nombre).includes(q)) : this.productos;
+        },
+        marcado(id) { return this.seleccion.includes(id); },
+        alternar(id) { this.seleccion = this.marcado(id) ? this.seleccion.filter(x => x !== id) : [...this.seleccion, id]; },
+        marcarVisibles(valor) {
+            const ids = this.productosFiltrados.map(p => p.id);
+            this.seleccion = valor ? [...new Set([...this.seleccion, ...ids])] : this.seleccion.filter(id => !ids.includes(id));
+        },
+        abrirCrear() { this.seleccion = []; this.busquedaProd = ''; this.modalCrear = true; },
+        abrirAsignar(t) {
+            this.asignar = { abierto: true, id: t.id, nombre: t.nombre, porcentaje: parseFloat(t.porcentaje) };
+            this.seleccion = [];
+            this.busquedaProd = '';
+        },
+        fmtPct(v) { return parseFloat(v) + '%'; },
+    };
+}
+</script>
 </x-superadmin-layout>

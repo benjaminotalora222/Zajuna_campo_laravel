@@ -65,6 +65,7 @@ class ProductoController extends Controller
         }
 
         $productos    = $query->paginate(10)->withQueryString();
+        $noEliminables = Producto::usosQueImpidenEliminar($productos->pluck('id'));
 
         // Solo las categorías registradas en el módulo de Categorías
         $categoriasModulo = Categoria::orderBy('nombre')->get(['id', 'nombre', 'activo']);
@@ -82,7 +83,7 @@ class ProductoController extends Controller
             'agotado' => Producto::whereDoesntHave('lotes', fn($q) => $q->where('cantidad_disponible', '>', 0))->count(),
         ];
 
-        return view('superadmin.productos.index', compact('productos', 'categorias', 'categoriasModulo', 'stats', 'proveedores'));
+        return view('superadmin.productos.index', compact('productos', 'categorias', 'categoriasModulo', 'stats', 'proveedores', 'noEliminables'));
     }
 
     public function store(Request $request)
@@ -210,6 +211,13 @@ class ProductoController extends Controller
     public function destroy(Producto $producto)
     {
         $this->soloSuperadmin();
+
+        if ($motivo = $producto->motivoNoEliminable()) {
+            return redirect()->route('superadmin.productos.index')->with('error',
+                "No se puede eliminar el producto \"{$producto->nombre}\" porque {$motivo}. "
+                . 'Para que no se siga usando, edítalo y márcalo como inactivo.');
+        }
+
         if ($producto->imagen) Storage::disk('public')->delete($producto->imagen);
         $producto->delete();
         LogAuditoria::registrar('Productos', 'Eliminación', "Se eliminó el producto: {$producto->nombre}");

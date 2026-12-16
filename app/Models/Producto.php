@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class Producto extends Model
 {
@@ -51,6 +52,46 @@ class Producto extends Model
     {
         return $this->hasMany(ProductoTarifaIva::class, 'producto_id')
             ->orderByDesc('fecha_vigencia')->orderByDesc('id');
+    }
+
+    // ── Protección contra eliminación ─────────────────────────
+
+    /**
+     * IDs (de la lista dada) de los productos que ya se usaron en el sistema: tienen ventas,
+     * movimientos de inventario, lotes u órdenes de pedido. Esos productos no se pueden eliminar.
+     *
+     * @return array<int, string> [producto_id => motivo]
+     */
+    public static function usosQueImpidenEliminar(iterable $ids): array
+    {
+        $ids = collect($ids)->map(fn ($id) => (int) $id)->filter()->unique()->values()->all();
+        if (! $ids) return [];
+
+        $fuentes = [
+            'tiene ventas registradas' => fn () => DB::table('venta_items')->whereIn('idProducto', $ids)->pluck('idProducto')
+                ->merge(DB::table('venta')->whereIn('idProducto', $ids)->pluck('idProducto')),
+            'tiene movimientos de inventario' => fn () => DB::table('movimientoinventario')
+                ->where(fn ($q) => $q->whereIn('producto_id', $ids)->orWhereIn('idProducto', $ids))
+                ->get(['producto_id', 'idProducto'])
+                ->flatMap(fn ($m) => [$m->producto_id, $m->idProducto]),
+            'tiene lotes registrados en el inventario' => fn () => DB::table('lotes')->whereIn('producto_id', $ids)->pluck('producto_id'),
+            'tiene órdenes de pedido' => fn () => DB::table('ordenpedido')->whereIn('producto_id', $ids)->pluck('producto_id'),
+        ];
+
+        $usos = [];
+        foreach ($fuentes as $motivo => $consulta) {
+            foreach ($consulta() as $id) {
+                $id = (int) $id;
+                if ($id && in_array($id, $ids, true) && ! isset($usos[$id])) $usos[$id] = $motivo;
+            }
+        }
+        return $usos;
+    }
+
+    /** Motivo por el que este producto no se puede eliminar, o null si nunca se ha usado. */
+    public function motivoNoEliminable(): ?string
+    {
+        return self::usosQueImpidenEliminar([$this->id])[$this->id] ?? null;
     }
 
     // ── IVA según fecha de vigencia ───────────────────────────

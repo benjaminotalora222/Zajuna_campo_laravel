@@ -31,6 +31,15 @@
         {{ session('success') }}
     </div>
     @endif
+    @if(session('error'))
+    <div class="flex items-center gap-3 px-4 py-3 rounded-xl mb-6 text-sm font-semibold"
+         style="background:#fef2f2; border:1px solid #fca5a5; color:#991b1b;">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>
+        </svg>
+        {{ session('error') }}
+    </div>
+    @endif
 
     {{-- STATS --}}
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
@@ -211,6 +220,17 @@
                         style="background:#fdc300; color:#71277a;">
                     Ver / Editar
                 </button>
+                @if(isset($noEliminables[$p->id]))
+                <button type="button" disabled
+                        title="No se puede eliminar: {{ $noEliminables[$p->id] }}. Puedes marcarlo como inactivo."
+                        aria-label="No se puede eliminar: {{ $noEliminables[$p->id] }}"
+                        class="w-9 py-2 rounded-xl flex items-center justify-center cursor-not-allowed"
+                        style="background:#f3f4f6; color:#9ca3af;">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                    </svg>
+                </button>
+                @else
                 <button onclick="abrirModalEliminar({{ $p->id }}, '{{ addslashes($p->nombre) }}')"
                         class="w-9 py-2 rounded-xl flex items-center justify-center transition hover:opacity-90"
                         style="background:#fef2f2; color:#ef4444;">
@@ -218,6 +238,7 @@
                         <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
                     </svg>
                 </button>
+                @endif
             </div>
         </div>
         @endforeach

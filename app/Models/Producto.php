@@ -9,7 +9,8 @@ class Producto extends Model
     protected $table    = 'producto';
     protected $fillable = [
         'proveedor_id',
-        'categoria_id', 'nombre', 'descripcion', 'precio', 'iva', 'unidad',
+        // 'iva' ya no se llena desde el formulario: el IVA se asigna en Tarifas de IVA
+        'categoria_id', 'nombre', 'descripcion', 'precio', 'unidad',
         'stockMinimo', 'categoria',
         'codigoBarras', 'diasPerecederoMax', 'imagen', 'activo',
     ];
@@ -43,6 +44,53 @@ class Producto extends Model
     public function movimientos()
     {
         return $this->hasMany(MovimientoInventario::class, 'producto_id');
+    }
+
+    /** Historial de tarifas de IVA asignadas (cada una con su fecha de vigencia). */
+    public function asignacionesIva()
+    {
+        return $this->hasMany(ProductoTarifaIva::class, 'producto_id')
+            ->orderByDesc('fecha_vigencia')->orderByDesc('id');
+    }
+
+    // ── IVA según fecha de vigencia ───────────────────────────
+
+    /**
+     * Porcentaje de IVA de varios productos en una fecha: para cada producto se toma la
+     * asignación con la fecha_vigencia más reciente que sea <= $fecha.
+     * Si el producto no tiene asignaciones se usa el valor histórico de producto.iva.
+     *
+     * @return array<int, float> [producto_id => porcentaje]
+     */
+    public static function ivasEnFecha(iterable $ids, $fecha = null): array
+    {
+        $ids = collect($ids)->filter()->map(fn ($id) => (int) $id)->unique()->values();
+        if ($ids->isEmpty()) return [];
+
+        $dia = \Illuminate\Support\Carbon::parse($fecha ?? today())->toDateString();
+
+        $resultado = ProductoTarifaIva::whereIn('producto_id', $ids)
+            ->whereDate('fecha_vigencia', '<=', $dia)
+            ->orderByDesc('fecha_vigencia')->orderByDesc('id')
+            ->get(['producto_id', 'porcentaje'])
+            ->unique('producto_id')
+            ->mapWithKeys(fn ($a) => [(int) $a->producto_id => round((float) $a->porcentaje, 2)])
+            ->all();
+
+        $faltantes = $ids->diff(array_keys($resultado));
+        if ($faltantes->isNotEmpty()) {
+            foreach (static::whereIn('id', $faltantes)->pluck('iva', 'id') as $id => $iva) {
+                $resultado[(int) $id] = round((float) $iva, 2);
+            }
+        }
+
+        return $resultado;
+    }
+
+    /** Porcentaje de IVA de este producto en una fecha (hoy por defecto). */
+    public function ivaEn($fecha = null): float
+    {
+        return static::ivasEnFecha([$this->id], $fecha)[$this->id] ?? 0.0;
     }
 
     // ── Stock calculado desde movimientos ─────────────────────

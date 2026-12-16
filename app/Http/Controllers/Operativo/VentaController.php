@@ -502,15 +502,19 @@ class VentaController extends Controller
     }
 
     /**
-     * El IVA de cada ítem no lo decide quien registra la venta: se toma del producto
-     * (se fijó al crearlo y no se puede cambiar). Al editar una venta, los productos que
-     * ya estaban en ella conservan el IVA con que se vendieron.
+     * El IVA de cada ítem no lo decide quien registra la venta: es la tarifa asignada al
+     * producto que esté vigente en la fecha de la venta (la de fecha_vigencia más reciente
+     * <= fechaVenta). El porcentaje queda guardado en venta_items.porcentaje_iva, así que
+     * un cambio de tarifa posterior no altera las ventas ya registradas. Al editar una venta,
+     * los productos que ya estaban en ella conservan el IVA con que se vendieron.
      */
     private function fijarIvaDeProductos(Request $request, ?Venta $venta = null): void
     {
         $ivaOriginal = $venta ? $venta->items->pluck('porcentaje_iva', 'idProducto')->all() : [];
-        $ivaProducto = Producto::whereIn('id', collect($request->items)->pluck('idProducto')->filter())
-            ->pluck('iva', 'id')->all();
+        $ivaProducto = Producto::ivasEnFecha(
+            collect($request->items)->pluck('idProducto'),
+            $request->input('fechaVenta') ?: today()
+        );
 
         $items = [];
         foreach ($request->items as $k => $item) {

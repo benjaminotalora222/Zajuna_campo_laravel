@@ -7,7 +7,6 @@ use App\Models\Categoria;
 use App\Models\LogAuditoria;
 use App\Models\Producto;
 use App\Models\Proveedor;
-use App\Models\TarifaIva;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -16,21 +15,6 @@ class ProductoController extends Controller
     private function soloSuperadmin()
     {
         if (auth()->user()->role_id !== 1) abort(403);
-    }
-
-    /**
-     * El IVA del producto se elige al crearlo y debe ser una tarifa vigente hoy.
-     * Después no se puede editar.
-     */
-    private function validarIvaProducto($iva): void
-    {
-        $pct = round((float) $iva, 2);
-        $permitidos = TarifaIva::porcentajesVigentesEn(today());
-        if (!in_array($pct, $permitidos, true)) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'iva' => "El IVA del {$pct}% no es una tarifa vigente. Selecciona una tarifa activa o créala en Tarifas de IVA.",
-            ]);
-        }
     }
 
     public function index(Request $request)
@@ -106,7 +90,6 @@ class ProductoController extends Controller
         $this->soloSuperadmin();
 
         $messages = [
-            'iva.required'              => 'Selecciona el IVA del producto. Después de crearlo no se podrá cambiar.',
             'nombre.required'           => 'El nombre del producto es obligatorio.',
             'nombre.min'                => 'El nombre debe tener al menos 3 caracteres.',
             'nombre.regex'              => 'El nombre del producto no puede comenzar con números y solo debe contener letras.',
@@ -138,7 +121,6 @@ class ProductoController extends Controller
             'nombre'            => ['required', 'string', 'min:3', 'max:255', 'regex:/^\p{L}[\p{L}\s\-\.\'\(\)]*$/u'],
             'descripcion'       => ['nullable', 'string', 'max:1000'],
             'precio'            => ['required', 'numeric', 'min:0', 'max:99999999.99'],
-            'iva'               => ['required', 'numeric', 'min:0', 'max:100'],
             'unidad'            => ['required', 'string', 'max:50', 'in:kg,g,lb,litro,saco,caja,unidad,bulto,canasta'],
             'stockMinimo'       => ['nullable', 'integer', 'min:0', 'max:9999999'],
             'categoria_id'      => ['required', 'integer', 'exists:categoria,id'],
@@ -148,8 +130,6 @@ class ProductoController extends Controller
             'proveedor_id'      => ['required', 'exists:proveedor,id'],
         ], $messages);
 
-        $this->validarIvaProducto($data['iva']);
-
         if ($request->hasFile('imagen')) {
             $data['imagen'] = $request->file('imagen')->store('productos', 'public');
         }
@@ -157,6 +137,7 @@ class ProductoController extends Controller
         $data['activo'] = $request->input('activo') == '1' || $request->input('activo') === true;
         $data['categoria'] = Categoria::findOrFail($data['categoria_id'])->nombre;
 
+        // El IVA ya no se define aquí: se asigna desde Tarifas de IVA (con fecha de vigencia)
         Producto::create($data);
 
         LogAuditoria::registrar('Productos', 'Creación', "Se creó el producto: {$data['nombre']}");
@@ -209,9 +190,6 @@ class ProductoController extends Controller
             'imagen'            => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
             'proveedor_id'      => ['required', 'exists:proveedor,id'],
         ], $messages);
-
-        // El IVA se fija al crear el producto: cualquier valor enviado al editar se ignora
-        unset($data['iva']);
 
         if ($request->hasFile('imagen')) {
             if ($producto->imagen) Storage::disk('public')->delete($producto->imagen);

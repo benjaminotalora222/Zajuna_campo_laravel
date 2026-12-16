@@ -21,7 +21,7 @@ class ProyectoController extends Controller
     {
         $this->soloSuperadmin();
 
-        $query = ProyectoInvestigacion::with(['responsable', 'aprendices', 'fases.responsable', 'responsables']);
+        $query = ProyectoInvestigacion::with(['responsable', 'aprendices', 'fases.responsable', 'responsables', 'tareas']);
 
         if ($search = $request->input('search')) {
             $query->where(function ($q) use ($search) {

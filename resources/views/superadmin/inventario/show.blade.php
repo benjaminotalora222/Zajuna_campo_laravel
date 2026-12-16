@@ -182,7 +182,7 @@
                                     class="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
                                     style="border-color:#e7e0cc; background:#fafafa;">
                                 <option value="">Automático FEFO (vencidos primero)</option>
-                                @foreach($producto->lotes()->where('cantidad_disponible', '>', 0)->orderByRaw('ISNULL(fecha_vencimiento), fecha_vencimiento ASC')->get() as $lt)
+                                @foreach($producto->lotes()->where('cantidad_disponible', '>', 0)->orderByRaw('(fecha_vencimiento IS NULL), fecha_vencimiento ASC')->get() as $lt)
                                     <option value="{{ $lt->id }}" data-disponible="{{ $lt->cantidad_disponible }}" @selected(old('lote_id') == $lt->id)>
                                         Lote #{{ $lt->id }} ({{ $lt->cantidad_disponible }} {{ $producto->unidad }})
                                         @if($lt->vencido) ⚠️ [VENCIDO] @endif

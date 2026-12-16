@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Código de recuperación · Zajuna Campo</title>
+<title>Código de recuperación · {{ config('app.name') }}</title>
 <style>
   body {
     margin: 0;
@@ -109,14 +109,14 @@
 
 <div class="container">
   <div class="header">
-    <p>Zajuna Campo · La Angostura</p>
+    <p>{{ config('app.name') }} · La Angostura</p>
     <h1>Recuperación de Contraseña</h1>
   </div>
 
   <div class="content">
     <div class="greeting">¡Hola, {{ $nombreUsuario ?: 'Usuario' }}!</div>
     <p class="message">
-      Recibimos una solicitud para restablecer la contraseña de tu cuenta en el <strong>Sistema Zajuna Campo</strong>.
+      Recibimos una solicitud para restablecer la contraseña de tu cuenta en el <strong>Sistema {{ config('app.name') }}</strong>.
     </p>
 
     <div class="code-box">
@@ -135,7 +135,7 @@
   </div>
 
   <div class="footer">
-    &copy; {{ date('Y') }} Zajuna Campo · Servicio Nacional de Aprendizaje (SENA)<br>
+    &copy; {{ date('Y') }} {{ config('app.name') }} · Servicio Nacional de Aprendizaje (SENA)<br>
     Centro Agroindustrial La Angostura · Economía Popular y Campesina
   </div>
 </div>

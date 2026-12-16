@@ -39,7 +39,7 @@ class VentaController extends Controller
         $pendiente = $cantidad;
         $lotes = $producto->lotes()
             ->where('cantidad_disponible', '>', 0)
-            ->orderByRaw('ISNULL(fecha_vencimiento), fecha_vencimiento ASC')
+            ->orderByRaw('(fecha_vencimiento IS NULL), fecha_vencimiento ASC')
             ->get();
 
         foreach ($lotes as $lote) {
@@ -130,7 +130,7 @@ class VentaController extends Controller
             ];
         });
 
-        $anios = Venta::selectRaw('YEAR(fechaVenta) as anio')
+        $anios = Venta::selectRaw(\App\Support\SqlFecha::anio('fechaVenta') . ' as anio')
                       ->whereNotNull('fechaVenta')->distinct()->orderByDesc('anio')->pluck('anio');
 
         // Top productos más vendidos (respeta filtros de mes y año)
@@ -287,8 +287,8 @@ class VentaController extends Controller
 
         if ($esPorDia) {
             $diasMap = (clone $itemsPeriodo)
-                ->selectRaw('DATE(venta.fechaVenta) as fecha, SUM(venta_items.subtotal) as total, SUM(venta_items.cantidad) as cantidad, COUNT(DISTINCT venta.id) as ordenes')
-                ->groupByRaw('DATE(venta.fechaVenta)')
+                ->selectRaw(\App\Support\SqlFecha::fecha('venta.fechaVenta') . ' as fecha, SUM(venta_items.subtotal) as total, SUM(venta_items.cantidad) as cantidad, COUNT(DISTINCT venta.id) as ordenes')
+                ->groupByRaw(\App\Support\SqlFecha::fecha('venta.fechaVenta'))
                 ->get()
                 ->keyBy('fecha');
 
@@ -307,8 +307,8 @@ class VentaController extends Controller
             }
         } else {
             $mesesMap = (clone $itemsPeriodo)
-                ->selectRaw('YEAR(venta.fechaVenta) as anio, MONTH(venta.fechaVenta) as mes, SUM(venta_items.subtotal) as total, SUM(venta_items.cantidad) as cantidad, COUNT(DISTINCT venta.id) as ordenes')
-                ->groupByRaw('YEAR(venta.fechaVenta), MONTH(venta.fechaVenta)')
+                ->selectRaw(\App\Support\SqlFecha::anio('venta.fechaVenta') . ' as anio, ' . \App\Support\SqlFecha::mes('venta.fechaVenta') . ' as mes, SUM(venta_items.subtotal) as total, SUM(venta_items.cantidad) as cantidad, COUNT(DISTINCT venta.id) as ordenes')
+                ->groupByRaw(\App\Support\SqlFecha::anio('venta.fechaVenta') . ', ' . \App\Support\SqlFecha::mes('venta.fechaVenta'))
                 ->get()
                 ->keyBy(fn($row) => sprintf('%04d-%02d', $row->anio, $row->mes));
 
@@ -678,6 +678,12 @@ class VentaController extends Controller
 
         return redirect()->route('superadmin.ventas.index')
                          ->with('success', 'Venta eliminada y stock revertido.');
+    }
+
+    public function precioProducto(Producto $producto)
+    {
+        $this->soloSuperadmin();
+        return response()->json(['precio' => $producto->precio ?? 0]);
     }
 
     public function facturaPos(Venta $venta, Request $request)

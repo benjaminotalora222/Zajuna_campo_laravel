@@ -231,6 +231,9 @@ class ProveedorController extends Controller
             $data['codigo'] = strtoupper(trim($data['codigo']));
         } elseif (empty($proveedor->codigo)) {
             $data['codigo'] = Proveedor::generarCodigo();
+        } else {
+            // Si el formulario no envía el código, se conserva el actual
+            $data['codigo'] = $proveedor->codigo;
         }
 
         $data['estado'] = $request->boolean('estado');

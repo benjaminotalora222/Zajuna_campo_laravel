@@ -191,7 +191,7 @@ class Producto extends Model
             $query->select('producto.*');
         }
         $query->addSelect(['fecha_ingreso_antigua' => Lote::query()
-            ->selectRaw('MIN(COALESCE(fecha_entrada, DATE(created_at)))')
+            ->selectRaw('MIN(COALESCE(fecha_entrada, ' . \App\Support\SqlFecha::fecha('created_at') . '))')
             ->whereColumn('lotes.producto_id', 'producto.id')
             ->where('cantidad_disponible', '>', 0)]);
 
@@ -210,7 +210,7 @@ class Producto extends Model
         $fecha = $this->attributes['fecha_ingreso_antigua'] ?? null;
         if ($fecha === null && !array_key_exists('fecha_ingreso_antigua', $this->attributes)) {
             $lote = $this->lotes()->where('cantidad_disponible', '>', 0)
-                ->orderByRaw('COALESCE(fecha_entrada, DATE(created_at))')->first();
+                ->orderByRaw('COALESCE(fecha_entrada, ' . \App\Support\SqlFecha::fecha('created_at') . ')')->first();
             $fecha = $lote ? ($lote->fecha_entrada ?? $lote->created_at) : null;
         }
         if (!$fecha) return null;

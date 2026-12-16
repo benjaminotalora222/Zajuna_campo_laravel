@@ -62,6 +62,15 @@ $estadoConfig = [
         {{ session('success') }}
     </div>
     @endif
+    @if(session('error'))
+    <div class="flex items-center gap-3 px-4 py-3 rounded-xl mb-6 text-sm font-semibold"
+         style="background:#fef2f2; border:1px solid #fca5a5; color:#991b1b;">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>
+        </svg>
+        {{ session('error') }}
+    </div>
+    @endif
 
     {{-- BARRA DE FILTROS Y BÚSQUEDA --}}
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

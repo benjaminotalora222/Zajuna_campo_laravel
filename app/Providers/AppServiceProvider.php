@@ -14,5 +14,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(Producto::class, InventarioPolicy::class);
+
+        // Tareas programadas y comandos: usar el nombre de la plataforma en los correos.
+        // (En las páginas lo aplica ApplySystemSettingsMiddleware.)
+        if ($this->app->runningInConsole() && ! $this->app->runningUnitTests()) {
+            \App\Models\ConfiguracionSistema::aplicarNombrePlataforma();
+        }
     }
 }

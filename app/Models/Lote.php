@@ -48,7 +48,7 @@ class Lote extends Model
     {
         return $this->fecha_vencimiento
             && $this->fecha_vencimiento->isFuture()
-            && $this->fecha_vencimiento->diffInDays(now()) <= 30;
+            && now()->diffInDays($this->fecha_vencimiento) <= 30;
     }
 
     /**

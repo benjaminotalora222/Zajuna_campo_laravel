@@ -1,5 +1,5 @@
 @php
-$title = 'Dashboard de Ventas por Proveedor';
+$title = 'Panel de ventas por proveedor';
 $catColors = ['#fdc300','#71277a','#39a900','#ef4444','#3b82f6','#f97316','#8b5cf6','#06b6d4'];
 @endphp
 
@@ -26,7 +26,7 @@ $catColors = ['#fdc300','#71277a','#39a900','#ef4444','#3b82f6','#f97316','#8b5c
                 <rect x="14" y="12" width="7" height="9" rx="1.5"/>
                 <rect x="3" y="16" width="7" height="5" rx="1.5"/>
             </svg>
-            <span>Dashboard por Proveedor</span>
+            <span>Panel por proveedor</span>
             <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#fdc300] text-[#71277a]">BI</span>
         </a>
         <a href="{{ route('superadmin.reportes.index') }}"
@@ -43,7 +43,7 @@ $catColors = ['#fdc300','#71277a','#39a900','#ef4444','#3b82f6','#f97316','#8b5c
     {{-- ENCABEZADO --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
-            <h1 class="text-2xl font-extrabold leading-tight">Dashboard de Ventas por Proveedor</h1>
+            <h1 class="text-2xl font-extrabold leading-tight">Panel de ventas por proveedor</h1>
             <p class="text-sm mt-1" style="color:#5a5a4f;">Monitorea ingresos, volumen de productos, participación y evolución en rangos de fechas personalizados.</p>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
@@ -136,7 +136,7 @@ $catColors = ['#fdc300','#71277a','#39a900','#ef4444','#3b82f6','#f97316','#8b5c
                 <button type="submit"
                         class="px-5 py-2.5 rounded-xl font-bold text-sm text-white hover:opacity-90 transition shadow-sm"
                         style="background:#39a900;">
-                    Filtrar Dashboard
+                    Filtrar panel
                 </button>
                 @if(request()->hasAny(['proveedor_id', 'fecha_inicio', 'fecha_fin']) || (request('periodo') && request('periodo') !== 'este_mes'))
                     <a href="{{ route('superadmin.ventas.dashboard') }}"

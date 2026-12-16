@@ -134,6 +134,15 @@ class ProyectoController extends Controller
             abort(403, 'No tienes permiso para eliminar este proyecto.');
         }
 
+        // No se elimina un proyecto que todavía tiene tareas: quedarían sueltas en el tablero
+        $tareas = $proyecto->tareas()->count();
+        if ($tareas > 0) {
+            $texto = $tareas === 1 ? '1 tarea asociada' : "{$tareas} tareas asociadas";
+            return redirect()->route('operativo.proyectos.index')->with('error',
+                "No se puede eliminar el proyecto \"{$proyecto->nombre}\" porque tiene {$texto}. "
+                . 'Elimina esas tareas o asígnalas a otro proyecto antes de eliminarlo.');
+        }
+
         if ($proyecto->imagen) Storage::disk('public')->delete($proyecto->imagen);
         $proyecto->delete();
         LogAuditoria::registrar('Proyectos', 'Eliminación', "Se eliminó el proyecto: {$proyecto->nombre}");

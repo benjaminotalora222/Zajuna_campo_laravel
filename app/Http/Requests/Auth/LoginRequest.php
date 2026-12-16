@@ -134,11 +134,16 @@ class LoginRequest extends FormRequest
                 'accion'               => 'Bloqueo de acceso',
                 'descripcionOperacion' => 'Acceso bloqueado ' . $minutos . ' minutos por ' . self::MAX_INTENTOS
                     . " intentos fallidos con el correo {$correo} desde la IP {$this->ip()}.",
-                'fechaHora'            => now(),
                 'estado'               => 'fallido',
-            ]);
+            ] + LogAuditoria::camposFecha());
         } catch (\Throwable $e) {
             report($e);
+        }
+
+        // Aviso por correo a los administradores, si están encendidas las alertas críticas
+        if (! \App\Models\ConfiguracionSistema::activo('notif_correo')
+            || ! \App\Models\ConfiguracionSistema::activo('notif_alertas_criticas')) {
+            return;
         }
 
         $admins = User::where('role_id', 1)->where('activo', true)->whereNotNull('email')->get();

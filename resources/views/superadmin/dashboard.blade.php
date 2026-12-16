@@ -324,7 +324,7 @@
                         </span>
                         @endif
                         <p class="text-[11px] font-mono" style="color:#9a9a8a;">
-                            {{ $log->fechaHora ? \Carbon\Carbon::parse($log->fechaHora)->diffForHumans() : '—' }}
+                            {{ $log->fecha_mostrar?->diffForHumans() ?? '—' }}
                         </p>
                     </div>
                 </div>

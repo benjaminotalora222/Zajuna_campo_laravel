@@ -1,4 +1,4 @@
-@php $title = 'Ejecución de Actividades'; @endphp
+@php $title = 'Tareas y avances'; @endphp
 
 <x-operativo-layout :title="$title">
 <style>
@@ -1008,7 +1008,7 @@ async function marcarCompletadaRapido(id) {
             </button>
             <button type="button" onclick="cambiarTabAlertas('proximas')" id="tabBtnProximas"
                     class="pb-3 text-sm font-extrabold flex items-center gap-2 border-b-2 border-transparent text-gray-500 hover:text-gray-800 transition">
-                <span>⏰ Próximas a Vencer (3 días)</span>
+                <span>⏰ Próximas a vencer</span>
                 <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">{{ $alertasProximas->count() }}</span>
             </button>
         </div>

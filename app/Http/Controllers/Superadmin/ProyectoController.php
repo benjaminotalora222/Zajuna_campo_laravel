@@ -118,6 +118,16 @@ class ProyectoController extends Controller
     public function destroy(ProyectoInvestigacion $proyecto)
     {
         $this->soloSuperadmin();
+
+        // No se elimina un proyecto que todavía tiene tareas: quedarían sueltas en el tablero
+        $tareas = $proyecto->tareas()->count();
+        if ($tareas > 0) {
+            $texto = $tareas === 1 ? '1 tarea asociada' : "{$tareas} tareas asociadas";
+            return redirect()->route('superadmin.proyectos.index')->with('error',
+                "No se puede eliminar el proyecto \"{$proyecto->nombre}\" porque tiene {$texto}. "
+                . 'Elimina esas tareas o asígnalas a otro proyecto antes de eliminarlo.');
+        }
+
         if ($proyecto->imagen) Storage::disk('public')->delete($proyecto->imagen);
         $proyecto->delete();
 

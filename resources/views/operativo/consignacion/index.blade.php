@@ -402,7 +402,7 @@ document.getElementById('modalIngreso').addEventListener('click', function(e) {
     if (e.target === this) cerrarModalIngreso();
 });
 
-@if($errors->any())
+@if($errors->any() || request()->boolean('ingreso'))
     document.addEventListener('DOMContentLoaded', () => abrirModalIngreso());
 @endif
 </script>

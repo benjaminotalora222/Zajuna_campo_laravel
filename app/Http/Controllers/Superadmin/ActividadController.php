@@ -76,9 +76,9 @@ class ActividadController extends Controller
             'progreso'       => 'nullable|integer|min:0|max:100',
             'estado'         => 'required|in:pendiente,en_ejecucion,finalizado,pausado',
             'fecha_limite'   => 'nullable|date|after_or_equal:today',
-            'documento'      => 'nullable|file|max:20480',
+            'documento'      => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,jpg,jpeg,png,webp|max:20480',
             'documentos'     => 'nullable|array',
-            'documentos.*'   => 'nullable|file|max:20480',
+            'documentos.*'   => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,jpg,jpeg,png,webp|max:20480',
         ], Actividad::mensajesEjecucion() + $messages);
 
         $docs = [];
@@ -141,9 +141,9 @@ class ActividadController extends Controller
             'progreso'        => 'nullable|integer|min:0|max:100',
             'estado'          => 'required|in:pendiente,en_ejecucion,finalizado,pausado',
             'fecha_limite'    => 'nullable|date',
-            'documento'       => 'nullable|file|max:20480',
+            'documento'       => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,jpg,jpeg,png,webp|max:20480',
             'documentos'      => 'nullable|array',
-            'documentos.*'    => 'nullable|file|max:20480',
+            'documentos.*'    => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,jpg,jpeg,png,webp|max:20480',
             'eliminar_docs'   => 'nullable|array',
             'eliminar_docs.*' => 'nullable|string',
         ], Actividad::mensajesEjecucion() + $messages);

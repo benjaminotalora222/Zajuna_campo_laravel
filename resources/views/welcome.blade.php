@@ -756,7 +756,7 @@
       <li><a href="#contacto">Contacto</a></li>
     </ul>
     <div class="nav-cta">
-      <a class="btn btn-ghost" href="{{ route('login') }}">Iniciar Sesion</a>
+      <a class="btn btn-ghost" href="{{ route('login') }}">Iniciar sesión</a>
       <a class="btn btn-primary" href="{{ route('register') }}">Registrarme</a>
     </div>
     <button class="menu-btn" aria-label="Abrir menú">
@@ -890,11 +890,11 @@ e Investigación</p>
             $tieneStock = ($producto->stock_calculado ?? 0) > 0;
             $catSlug = $producto->categoria ? Str::slug($producto->categoria) : 'general';
             $imgUrl = $producto->imagen ? asset('storage/' . $producto->imagen) : null;
-            $searchString = strtolower($producto->nombre . ' ' . ($producto->categoria ?? '') . ' ' . ($producto->proveedor->nombre ?? '') . ' ' . ($producto->descripcion ?? ''));
+            $searchString = mb_strtolower($producto->nombre . ' ' . ($producto->categoria ?? '') . ' ' . ($producto->proveedor->nombre ?? '') . ' ' . ($producto->descripcion ?? ''));
           @endphp
           <article class="producto-card"
                    data-card="producto"
-                   data-nombre="{{ strtolower($producto->nombre) }}"
+                   data-nombre="{{ mb_strtolower($producto->nombre) }}"
                    data-categoria="{{ $catSlug }}"
                    data-search="{{ $searchString }}"
                    data-nombre-display="{{ $producto->nombre }}"

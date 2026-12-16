@@ -25,7 +25,7 @@ class OrdenPedidoProveedorMail extends Mailable
         $numero = $this->ordenPedido->numero_orden ?? 'ORD-' . $this->ordenPedido->id;
         $prodNombre = $this->producto ? " - {$this->producto->nombre}" : '';
 
-        return $this->subject("🛒 Orden de Pedido #{$numero}{$prodNombre} · Reabastecimiento Zajuna Campo")
+        return $this->subject("🛒 Orden de Pedido #{$numero}{$prodNombre} · Reabastecimiento " . config('app.name'))
                     ->view('emails.orden-pedido-proveedor');
     }
 }

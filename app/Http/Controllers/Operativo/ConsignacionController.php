@@ -49,8 +49,8 @@ class ConsignacionController extends Controller
             $query->whereHas('lotes', fn($q) =>
                 $q->where('cantidad_disponible', '>', 0)
                   ->whereNotNull('fecha_vencimiento')
-                  ->whereRaw('DATEDIFF(fecha_vencimiento, NOW()) <= 30')
-                  ->whereRaw('fecha_vencimiento > NOW()')
+                  ->whereDate('fecha_vencimiento', '<=', today()->addDays(30)->toDateString())
+                  ->whereDate('fecha_vencimiento', '>', today()->toDateString())
             );
         } elseif ($request->input('estado') === 'vencido') {
             $query->whereHas('lotes', fn($q) => $q
@@ -71,8 +71,8 @@ class ConsignacionController extends Controller
             'proximo_vencer'  => Producto::whereHas('lotes', fn($q) =>
                                     $q->where('cantidad_disponible', '>', 0)
                                       ->whereNotNull('fecha_vencimiento')
-                                      ->whereRaw('DATEDIFF(fecha_vencimiento, NOW()) <= 30')
-                                      ->whereRaw('fecha_vencimiento > NOW()')
+                                      ->whereDate('fecha_vencimiento', '<=', today()->addDays(30)->toDateString())
+                                      ->whereDate('fecha_vencimiento', '>', today()->toDateString())
                                   )->count(),
             'proveedores'     => Proveedor::where('estado', true)->count(),
         ];

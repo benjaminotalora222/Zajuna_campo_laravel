@@ -17,7 +17,7 @@ class CodigoRecuperacionMail extends Mailable
 
     public function build()
     {
-        return $this->subject('Tu código de recuperación de contraseña · Zajuna Campo')
+        return $this->subject('Tu código de recuperación de contraseña · ' . config('app.name'))
                     ->view('emails.codigo-recuperacion');
     }
 }

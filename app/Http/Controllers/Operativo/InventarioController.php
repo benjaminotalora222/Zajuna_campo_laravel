@@ -87,7 +87,7 @@ class InventarioController extends Controller
 
         $producto = Producto::with(['proveedor', 'lotes' => function($q) {
             $q->where('cantidad_disponible', '>', 0)
-              ->orderByRaw('ISNULL(fecha_vencimiento), fecha_vencimiento ASC');
+              ->orderByRaw('(fecha_vencimiento IS NULL), fecha_vencimiento ASC');
         }])->where(function($q) use ($codigo) {
             $q->where('codigoBarras', $codigo)
               ->orWhere('id', $codigo);
@@ -418,7 +418,7 @@ class InventarioController extends Controller
     protected function procesarSalida(Producto $producto, int $cantidad, string $motivoTipo, ?string $motivoDetalle, ?int $loteId = null): array
     {
         $motivoEtiqueta = match($motivoTipo) {
-            'vencido'         => 'Producto Vencido / Desecho',
+            'vencido'         => 'Producto Vencido / Caducado',
             'merma'           => 'Merma / Avería',
             'venta'           => 'Venta',
             'consumo_interno' => 'Consumo Interno',
@@ -467,9 +467,9 @@ class InventarioController extends Controller
         // Si el motivo es vencido, priorizar lotes vencidos primero
         $queryLotes = $producto->lotes()->where('cantidad_disponible', '>', 0);
         if ($motivoTipo === 'vencido') {
-            $lotes = $queryLotes->orderByRaw("CASE WHEN fecha_vencimiento IS NOT NULL AND fecha_vencimiento < ? THEN 0 ELSE 1 END, ISNULL(fecha_vencimiento), fecha_vencimiento ASC", [now()->startOfDay()])->get();
+            $lotes = $queryLotes->orderByRaw("CASE WHEN fecha_vencimiento IS NOT NULL AND fecha_vencimiento < ? THEN 0 ELSE 1 END, (fecha_vencimiento IS NULL), fecha_vencimiento ASC", [now()->startOfDay()])->get();
         } else {
-            $lotes = $queryLotes->orderByRaw('ISNULL(fecha_vencimiento), fecha_vencimiento ASC')->get();
+            $lotes = $queryLotes->orderByRaw('(fecha_vencimiento IS NULL), fecha_vencimiento ASC')->get();
         }
 
         $cantidadPendiente = $cantidad;

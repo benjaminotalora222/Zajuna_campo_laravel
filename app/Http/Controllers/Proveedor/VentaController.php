@@ -35,11 +35,27 @@ class VentaController extends Controller
             });
         }
 
-        if ($mes = $request->input('mes')) {
-            $query->whereMonth('fechaVenta', $mes);
+        // El mes se filtra junto con el año (por defecto, el año actual)
+        $anio = (int) ($request->input('anio') ?: now()->year);
+        if ($mes = (int) $request->input('mes')) {
+            $query->whereMonth('fechaVenta', $mes)->whereYear('fechaVenta', $anio);
+        } elseif ($request->filled('anio')) {
+            $query->whereYear('fechaVenta', $anio);
         }
 
         $ventas = $query->paginate(10)->withQueryString();
+
+        // Total de cada venta contando solo los productos de este proveedor
+        $ventas->getCollection()->each(function ($venta) use ($proveedorId) {
+            $venta->total_proveedor = $venta->items
+                ->filter(fn ($item) => $item->producto && $item->producto->proveedor_id == $proveedorId)
+                ->sum('subtotal');
+        });
+
+        $anios = Venta::whereHas('items.producto', fn($q) => $q->where('proveedor_id', $proveedorId))
+            ->whereNotNull('fechaVenta')->pluck('fechaVenta')
+            ->map(fn ($f) => \Illuminate\Support\Carbon::parse($f)->year)
+            ->push(now()->year)->unique()->sortDesc()->values();
 
         $hoy = now();
         $stats = [
@@ -48,7 +64,7 @@ class VentaController extends Controller
             'total_hoy'    => $this->countVentasHoy($proveedorId),
         ];
 
-        return view('proveedor.ventas.index', compact('ventas', 'stats'));
+        return view('proveedor.ventas.index', compact('ventas', 'stats', 'anios', 'anio'));
     }
 
     private function countVentasMes(int $proveedorId, int $mes, int $anio): int

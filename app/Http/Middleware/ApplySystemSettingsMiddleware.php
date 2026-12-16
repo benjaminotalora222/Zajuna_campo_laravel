@@ -39,6 +39,9 @@ class ApplySystemSettingsMiddleware
             }
         } catch (\Throwable $e) {}
 
+        // 2b. Nombre de la plataforma (títulos y correos)
+        ConfiguracionSistema::aplicarNombrePlataforma();
+
         // 3. Aplicar locale a Laravel y Carbon
         app()->setLocale($locale);
         Carbon::setLocale($locale);

@@ -39,8 +39,8 @@ class DashboardController extends Controller
             ->whereHas('lotes', fn($q) =>
                 $q->where('cantidad_disponible', '>', 0)
                   ->whereNotNull('fecha_vencimiento')
-                  ->whereRaw('DATEDIFF(fecha_vencimiento, NOW()) <= 30')
-                  ->whereRaw('fecha_vencimiento > NOW()')
+                  ->whereDate('fecha_vencimiento', '<=', today()->addDays(30)->toDateString())
+                  ->whereDate('fecha_vencimiento', '>', today()->toDateString())
             )->count();
 
         $agotados = Producto::where('proveedor_id', $proveedorId)
@@ -75,8 +75,8 @@ class DashboardController extends Controller
             ->whereHas('lotes', fn($q) =>
                 $q->where('cantidad_disponible', '>', 0)
                   ->whereNotNull('fecha_vencimiento')
-                  ->whereRaw('DATEDIFF(fecha_vencimiento, NOW()) <= 30')
-                  ->whereRaw('fecha_vencimiento > NOW()')
+                  ->whereDate('fecha_vencimiento', '<=', today()->addDays(30)->toDateString())
+                  ->whereDate('fecha_vencimiento', '>', today()->toDateString())
             )
             ->orWhere(fn($q) =>
                 $q->where('proveedor_id', $proveedorId)

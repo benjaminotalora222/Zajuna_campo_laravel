@@ -15,8 +15,19 @@ class NotificacionPendientesService
     /**
      * Envía notificación por correo a un usuario específico.
      */
+    /** Los recordatorios salen solo si están encendidos "Notificaciones por correo" y "Recordatorios de tareas". */
+    public static function recordatoriosActivos(): bool
+    {
+        return \App\Models\ConfiguracionSistema::activo('notif_correo')
+            && \App\Models\ConfiguracionSistema::activo('notif_recordatorios');
+    }
+
     public static function notificarUsuario(User $user, bool $esConsolidado = false): array
     {
+        if (! static::recordatoriosActivos()) {
+            return ['ok' => false, 'desactivado' => true, 'mensaje' => 'Los recordatorios por correo están desactivados en Configuración > Notificaciones.'];
+        }
+
         if (empty($user->email) || !filter_var($user->email, FILTER_VALIDATE_EMAIL)) {
             return [
                 'ok'      => false,
@@ -27,19 +38,19 @@ class NotificacionPendientesService
         if ($esConsolidado) {
             $tareas = Tarea::with(['responsable', 'proyecto'])
                 ->where('estado', '!=', 'completada')
-                ->orderByRaw('ISNULL(fecha_entrega), fecha_entrega ASC')
+                ->orderByRaw('(fecha_entrega IS NULL), fecha_entrega ASC')
                 ->get();
 
             $actividades = Actividad::with(['proyecto', 'responsableUser'])
                 ->where('estado', '!=', 'finalizada')
                 ->where('estado', '!=', 'completada')
-                ->orderByRaw('ISNULL(fecha_limite), fecha_limite ASC')
+                ->orderByRaw('(fecha_limite IS NULL), fecha_limite ASC')
                 ->get();
         } else {
             $tareas = Tarea::with('proyecto')
                 ->where('responsable_id', $user->id)
                 ->where('estado', '!=', 'completada')
-                ->orderByRaw('ISNULL(fecha_entrega), fecha_entrega ASC')
+                ->orderByRaw('(fecha_entrega IS NULL), fecha_entrega ASC')
                 ->get();
 
             $actividades = Actividad::with('proyecto')
@@ -49,7 +60,7 @@ class NotificacionPendientesService
                 })
                 ->where('estado', '!=', 'finalizada')
                 ->where('estado', '!=', 'completada')
-                ->orderByRaw('ISNULL(fecha_limite), fecha_limite ASC')
+                ->orderByRaw('(fecha_limite IS NULL), fecha_limite ASC')
                 ->get();
         }
 
@@ -92,6 +103,10 @@ class NotificacionPendientesService
      */
     public static function notificarTodos(): array
     {
+        if (! static::recordatoriosActivos()) {
+            return ['total_enviados' => 0, 'detalles' => [], 'desactivado' => true, 'mensaje' => 'Los recordatorios por correo están desactivados en Configuración > Notificaciones.'];
+        }
+
         $enviados = 0;
         $detalles = [];
 

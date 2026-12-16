@@ -14,6 +14,10 @@ Artisan::command('inspire', function () {
 Artisan::command('zajuna:notificar-pendientes', function () {
     $this->info('Iniciando envío de notificaciones de tareas y requerimientos pendientes...');
     $resultado = NotificacionPendientesService::notificarTodos();
+    if ($resultado['desactivado'] ?? false) {
+        $this->warn($resultado['mensaje']);
+        return;
+    }
     $total = $resultado['total_enviados'] ?? 0;
     $this->info("Proceso finalizado. Total de correos enviados: {$total}");
     foreach ($resultado['detalles'] ?? [] as $det) {

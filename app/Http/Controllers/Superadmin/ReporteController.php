@@ -498,12 +498,23 @@ class ReporteController extends Controller
         return compact('actividades','stats');
     }
 
-    private function datosProyectos(): array
+    private function datosProyectos($inicio, $fin): array
     {
         $userId = auth()->user()->role_id === 2 ? auth()->id() : null;
+        $desde  = $inicio->toDateString();
+        $hasta  = $fin->toDateString();
 
+        // Proyectos vigentes en el periodo: empezaron antes de que termine el periodo
+        // (o se registraron en él, si no tienen fecha de inicio) y no terminaron antes de que empiece.
         $proyectos = ProyectoInvestigacion::with(['responsable', 'tareas'])
             ->when($userId, fn($q) => $q->where('responsable_id', $userId))
+            ->where(function ($q) use ($desde, $hasta, $fin) {
+                $q->whereDate('fecha_inicio', '<=', $hasta)
+                  ->orWhere(fn ($s) => $s->whereNull('fecha_inicio')->where('created_at', '<=', $fin));
+            })
+            ->where(function ($q) use ($desde) {
+                $q->whereNull('fecha_fin')->orWhereDate('fecha_fin', '>=', $desde);
+            })
             ->orderByDesc('created_at')
             ->get();
 
@@ -852,7 +863,7 @@ class ReporteController extends Controller
             'ejecucion'            => $this->datosActividades($inicio, $fin),
             'transferencias_shows' => $this->datosTransferenciasShows($inicio, $fin, $request->input('tipo'), $request->input('espacio')),
             'tareas'               => $this->dareasTareas($inicio, $fin),
-            'proyectos'            => $this->datosProyectos(),
+            'proyectos'            => $this->datosProyectos($inicio, $fin),
             'inventario'           => $this->datosInventario(),
             'ventas_proveedor'     => $this->datosVentasProveedor($inicio, $fin, $proveedorId),
             default                => $proveedorId ? $this->datosVentasProveedor($inicio, $fin, $proveedorId) : $this->datosVentas($inicio, $fin),

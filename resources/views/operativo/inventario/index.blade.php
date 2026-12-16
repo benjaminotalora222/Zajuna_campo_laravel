@@ -10,6 +10,15 @@
             <p class="text-sm mt-1" style="color:#5a5a4f;">Consulta stock, registra salidas por código de barras y gestiona vencimientos.</p>
         </div>
         <div class="flex items-center gap-3">
+            {{-- HU OPE-001: el registro de entradas (Nuevo Ingreso) también se abre desde Inventario --}}
+            <a href="{{ route('operativo.consignacion.index', ['ingreso' => 1]) }}"
+               class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm shadow-sm transition hover:opacity-90"
+               style="background:#fdc300; color:#71277a;">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/>
+                </svg>
+                Nuevo Ingreso
+            </a>
             <button type="button" onclick="abrirModalEscaner()"
                     class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-white text-sm shadow-sm transition hover:opacity-95"
                     style="background:#39a900;">

@@ -161,7 +161,7 @@
                                     class="w-full px-3 py-2.5 rounded-xl border text-sm font-medium outline-none transition focus:border-green-600 focus:ring-1 focus:ring-green-100"
                                     style="border-color:#e7e0cc; background:white;">
                                 <option value="venta">Venta</option>
-                                <option value="vencido">Producto Vencido / Descompuesto</option>
+                                <option value="vencido">Producto Vencido / Caducado</option>
                                 <option value="merma">Merma / Avería / Daño</option>
                                 <option value="consumo_interno">Consumo Interno</option>
                                 <option value="ajuste">Ajuste de inventario</option>

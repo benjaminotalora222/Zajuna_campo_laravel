@@ -24,7 +24,7 @@ class AccesoBloqueadoMail extends Mailable
 
     public function build()
     {
-        return $this->subject('Acceso bloqueado por intentos fallidos · Zajuna Campo')
+        return $this->subject('Acceso bloqueado por intentos fallidos · ' . config('app.name'))
                     ->view('emails.acceso-bloqueado');
     }
 }

@@ -243,6 +243,10 @@ class UsuarioController extends Controller
             }
         }
 
+        $accion = $usuario->activo ? 'Activación' : 'Desactivación';
+        $verbo  = $usuario->activo ? 'activó' : 'desactivó';
+        LogAuditoria::registrar('Usuarios', $accion, "Se {$verbo} el usuario: {$usuario->name} ({$usuario->email})");
+
         if (request()->expectsJson()) {
             return response()->json(['ok' => true, 'activo' => $usuario->activo]);
         }
@@ -283,12 +287,23 @@ class UsuarioController extends Controller
             return back()->with('error', 'No puedes eliminar tu propia cuenta.');
         }
 
-        // Si era proveedor, eliminar su registro en tabla proveedor
+        // Si era proveedor, eliminar su registro en la tabla proveedor solo si no tiene historia
+        // (productos, consignaciones u órdenes). Si la tiene, se conserva y queda inactivo.
         if ((int) $usuario->role_id === 3) {
-            Proveedor::where('correo', $usuario->email)->delete();
+            $proveedor = ($usuario->proveedor_id ? Proveedor::find($usuario->proveedor_id) : null)
+                ?? Proveedor::where('correo', $usuario->email)->first();
+            if ($proveedor) {
+                $tieneHistoria = \App\Models\Producto::where('proveedor_id', $proveedor->id)->exists()
+                    || \Illuminate\Support\Facades\DB::table('consignacion')->where('proveedor_id', $proveedor->id)->exists()
+                    || \Illuminate\Support\Facades\DB::table('ordenpedido')->where(fn ($q) => $q->where('proveedor_id', $proveedor->id)->orWhere('idProveedor', $proveedor->id))->exists();
+                $tieneHistoria ? $proveedor->update(['estado' => false]) : $proveedor->delete();
+            }
         }
 
+        $nombre = $usuario->name;
+        $correo = $usuario->email;
         $usuario->delete();
+        LogAuditoria::registrar('Usuarios', 'Eliminación', "Se eliminó el usuario: {$nombre} ({$correo})");
 
         if (request()->expectsJson()) {
             return response()->json(['ok' => true, 'message' => 'Usuario eliminado correctamente.']);

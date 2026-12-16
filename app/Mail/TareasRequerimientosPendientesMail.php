@@ -26,8 +26,8 @@ class TareasRequerimientosPendientesMail extends Mailable
         $total = $conteoTareas + $conteoRequerimientos;
 
         $titulo = $this->esConsolidado
-            ? "🔔 Resumen Global: {$total} Tareas y Requerimientos Pendientes · Zajuna Campo"
-            : "📋 Tienes {$total} Tareas y Requerimientos Pendientes · Zajuna Campo";
+            ? "🔔 Resumen Global: {$total} Tareas y Requerimientos Pendientes · " . config('app.name')
+            : "📋 Tienes {$total} Tareas y Requerimientos Pendientes · " . config('app.name');
 
         return $this->subject($titulo)
                     ->view('emails.tareas-requerimientos-pendientes');

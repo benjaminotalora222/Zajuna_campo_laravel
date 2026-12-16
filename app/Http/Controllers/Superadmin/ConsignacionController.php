@@ -83,8 +83,8 @@ class ConsignacionController extends Controller
             'stock_total'      => \App\Models\Lote::sum('cantidad_disponible'),
             'proximo_vencer'   => \App\Models\Lote::where('cantidad_disponible', '>', 0)
                                     ->whereNotNull('fecha_vencimiento')
-                                    ->whereRaw('DATEDIFF(fecha_vencimiento, CURDATE()) <= 30')
-                                    ->whereRaw('fecha_vencimiento >= CURDATE()')
+                                    ->whereDate('fecha_vencimiento', '<=', today()->addDays(30)->toDateString())
+                                    ->whereDate('fecha_vencimiento', '>=', today()->toDateString())
                                     ->count(),
             'proveedores'      => Proveedor::where('estado', true)->count(),
         ];

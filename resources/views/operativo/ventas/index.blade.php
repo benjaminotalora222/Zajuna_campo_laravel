@@ -23,7 +23,7 @@
                 <rect x="14" y="12" width="7" height="9" rx="1.5"/>
                 <rect x="3" y="16" width="7" height="5" rx="1.5"/>
             </svg>
-            <span>Dashboard por Proveedor</span>
+            <span>Panel por proveedor</span>
             <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#fdc300] text-[#71277a]">BI</span>
         </a>
     </div>

@@ -113,6 +113,10 @@ class EjecucionController extends Controller
         $res = \App\Services\NotificacionPendientesService::notificarTodos();
         $total = $res['total_enviados'] ?? 0;
 
+        if ($res['desactivado'] ?? false) {
+            return back()->with('info', $res['mensaje']);
+        }
+
         if ($total === 0) {
             return back()->with('info', 'No se encontraron tareas ni requerimientos pendientes para notificar.');
         }

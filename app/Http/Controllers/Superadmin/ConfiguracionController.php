@@ -9,6 +9,21 @@ use Illuminate\Http\Request;
 
 class ConfiguracionController extends Controller
 {
+    /** Zonas horarias que se pueden elegir. */
+    public const ZONAS = [
+        'America/Bogota'      => '(GMT-05:00) Bogotá, Lima, Quito',
+        'America/Mexico_City' => '(GMT-06:00) Ciudad de México',
+        'America/New_York'    => '(GMT-05:00) Nueva York',
+        'Europe/Madrid'       => '(GMT+01:00) Madrid',
+        'UTC'                 => '(UTC) Coordinado Universal',
+    ];
+
+    /** Idiomas que se pueden elegir. */
+    public const IDIOMAS = [
+        'es' => 'Español',
+        'en' => 'English',
+    ];
+
     private function soloSuperadmin(): void
     {
         if (auth()->user()->role_id !== 1) abort(403);
@@ -20,18 +35,8 @@ class ConfiguracionController extends Controller
 
         $config = ConfiguracionSistema::pluck('valor', 'clave');
 
-        $zonas = [
-            'America/Bogota'      => '(GMT-05:00) Bogotá, Lima, Quito',
-            'America/Mexico_City' => '(GMT-06:00) Ciudad de México',
-            'America/New_York'    => '(GMT-05:00) Nueva York',
-            'Europe/Madrid'       => '(GMT+01:00) Madrid',
-            'UTC'                 => '(UTC) Coordinado Universal',
-        ];
-
-        $idiomas = [
-            'es' => 'Español',
-            'en' => 'English',
-        ];
+        $zonas   = self::ZONAS;
+        $idiomas = self::IDIOMAS;
 
         $operativos = \App\Models\User::where('role_id', 2)->orderBy('name')->get();
 
@@ -44,8 +49,11 @@ class ConfiguracionController extends Controller
 
         $request->validate([
             'nombre_plataforma' => 'required|string|max:100',
-            'zona_horaria'      => 'required|string|max:100',
-            'idioma'            => 'required|string|max:10',
+            'zona_horaria'      => ['required', 'string', \Illuminate\Validation\Rule::in(array_keys(self::ZONAS))],
+            'idioma'            => ['required', 'string', \Illuminate\Validation\Rule::in(array_keys(self::IDIOMAS))],
+        ], [
+            'zona_horaria.in' => 'Selecciona una zona horaria de la lista.',
+            'idioma.in'       => 'Selecciona un idioma de la lista.',
         ]);
 
         $campos = [
@@ -55,15 +63,12 @@ class ConfiguracionController extends Controller
             'notif_correo',
             'notif_recordatorios',
             'notif_alertas_criticas',
-            'seg_dos_pasos',
-            'seg_sesion_automatica',
             'modulo_ventas_operativo',
         ];
 
         // Los toggles que no vengan en el request se guardan como '0'
         $toggles = [
             'notif_correo', 'notif_recordatorios', 'notif_alertas_criticas',
-            'seg_dos_pasos', 'seg_sesion_automatica',
             'modulo_ventas_operativo',
         ];
 

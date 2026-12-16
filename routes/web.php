@@ -32,8 +32,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     try {
-        $productos = \App\Models\Producto::where(function ($q) {
-                $q->where('activo', true)->orWhereNull('activo');
+        // Solo productos activos, y de proveedores activos (o sin proveedor)
+        $productos = \App\Models\Producto::where('activo', true)
+            ->where(function ($q) {
+                $q->whereNull('proveedor_id')
+                  ->orWhereHas('proveedor', fn ($p) => $p->where('estado', true));
             })
             ->with(['proveedor', 'lotes'])
             ->orderBy('nombre')
@@ -56,10 +59,9 @@ Route::get('/cambiar-idioma/{locale}', function (string $locale) {
     if (!in_array($locale, ['es', 'en'])) {
         $locale = 'es';
     }
+    // Solo cambia el idioma de esta sesión; el idioma general del sistema
+    // se cambia únicamente desde Configuración (superadministrador).
     session(['locale' => $locale]);
-    try {
-        \App\Models\ConfiguracionSistema::set('idioma', $locale);
-    } catch (\Throwable $e) {}
     return back();
 })->name('idioma.cambiar');
 
@@ -138,8 +140,7 @@ Route::middleware(['auth', 'role:1'])->prefix('superadmin')->name('superadmin.')
             ->concat($tareasProximasAlertas)
             ->take(6);
 
-        $logs = \Illuminate\Support\Facades\DB::table('logauditoria')
-            ->orderByDesc('fechaHora')
+        $logs = \App\Models\LogAuditoria::orderByDesc('fechaHora')
             ->limit(6)
             ->get();
 
@@ -153,7 +154,7 @@ Route::middleware(['auth', 'role:1'])->prefix('superadmin')->name('superadmin.')
     })->name('dashboard');
 
     // ── Módulo Usuarios y Roles ──
-    Route::resource('usuarios', UsuarioController::class);
+    Route::resource('usuarios', UsuarioController::class)->except(['edit']);
     Route::patch('usuarios/{usuario}/toggle', [UsuarioController::class, 'toggleActivo'])->name('usuarios.toggle');
     Route::patch('usuarios/{usuario}/toggle-ventas', [UsuarioController::class, 'toggleVentas'])->name('usuarios.toggleVentas');
 
@@ -276,7 +277,7 @@ Route::middleware(['auth', 'role:2'])->prefix('operativo')->name('operativo.')->
     })->name('dashboard');
 
     // Minimarket
-    Route::resource('consignacion', OperativoConsignacionController::class)->except(['show', 'create', 'edit']);
+    Route::resource('consignacion', OperativoConsignacionController::class)->only(['index', 'store']);
     Route::get('ventas/dashboard', [OperativoVentaController::class, 'dashboard'])->name('ventas.dashboard');
     Route::get('ventas/{venta}/factura-pos', [OperativoVentaController::class, 'facturaPos'])->name('ventas.facturaPos');
     Route::resource('ventas', OperativoVentaController::class)->except(['show', 'create', 'edit'])->parameters(['ventas' => 'venta']);

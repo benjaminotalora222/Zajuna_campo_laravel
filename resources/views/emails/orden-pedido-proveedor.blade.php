@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Orden de Pedido · Zajuna Campo</title>
+<title>Orden de Pedido · {{ config('app.name') }}</title>
 <style>
   body {
     margin: 0;
@@ -179,7 +179,7 @@
 
     <div class="greeting">Estimado(a) {{ $proveedor->nombre }},</div>
     <div class="paragraph">
-      Le informamos que en la plataforma <strong>Zajuna Campo</strong> se ha generado una orden de pedido urgente para reabastecer inventario con su despacho correspondiente. A continuación encontrará los detalles:
+      Le informamos que en la plataforma <strong>{{ config('app.name') }}</strong> se ha generado una orden de pedido urgente para reabastecer inventario con su despacho correspondiente. A continuación encontrará los detalles:
     </div>
 
     {{-- TABLA DE PRODUCTOS --}}
@@ -269,14 +269,14 @@
     </div>
 
     <div class="paragraph" style="margin-top: 24px; font-size: 13px;">
-      Por favor confirme la recepción de esta orden y el tiempo estimado de entrega respondiendo a este mensaje o contactando a la administración del Minimarket Zajuna Campo.
+      Por favor confirme la recepción de esta orden y el tiempo estimado de entrega respondiendo a este mensaje o contactando a la administración del Minimarket {{ config('app.name') }}.
     </div>
 
   </div>
 
   {{-- FOOTER --}}
   <div class="footer">
-    <p><strong>Zajuna Campo · Sistema Integrado de Gestión</strong></p>
+    <p><strong>{{ config('app.name') }} · Sistema Integrado de Gestión</strong></p>
     <p>Servicio Nacional de Aprendizaje - SENA</p>
     <p style="font-size: 11px; color: #9aa193; margin-top: 8px;">
       Este correo electrónico ha sido generado automáticamente por el sistema cuando el stock de productos llega a su umbral mínimo de seguridad.

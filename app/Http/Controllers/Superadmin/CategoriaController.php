@@ -174,10 +174,23 @@ class CategoriaController extends Controller
     public function destroy(Categoria $categoria)
     {
         $this->soloSuperadmin();
+
+        // No se elimina una categoría que todavía tiene productos
+        $productos = Producto::where('categoria_id', $categoria->id)
+            ->orWhere(fn ($q) => $q->whereNull('categoria_id')->where('categoria', $categoria->nombre))
+            ->count();
+        if ($productos > 0) {
+            $texto = $productos === 1 ? '1 producto asociado' : "{$productos} productos asociados";
+            return redirect()->route('superadmin.categorias.index')->with('error',
+                "No se puede eliminar la categoría \"{$categoria->nombre}\" porque tiene {$texto}. "
+                . 'Cambia esos productos a otra categoría o desactiva la categoría.');
+        }
+
         if ($categoria->imagen) {
             Storage::disk('public')->delete($categoria->imagen);
         }
         $categoria->delete();
+        \App\Models\LogAuditoria::registrar('Categorías', 'Eliminación', "Se eliminó la categoría: {$categoria->nombre}");
 
         return redirect()->route('superadmin.categorias.index')
                          ->with('success', 'Categoría eliminada.');

@@ -19,7 +19,7 @@
                     <rect x="14" y="12" width="7" height="9" rx="1.5"/>
                     <rect x="3" y="16" width="7" height="5" rx="1.5"/>
                 </svg>
-                <span>Dashboard de Ventas</span>
+                <span>Panel de ventas</span>
             </a>
             <button onclick="abrirModalCrear()"
                     class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm transition hover:opacity-90 shrink-0 shadow-sm"
@@ -250,7 +250,7 @@
                                 {{-- Dashboard de ventas --}}
                                 <a href="{{ route('superadmin.ventas.dashboard', ['proveedor_id' => $p->id]) }}"
                                    class="w-9 h-9 rounded-xl flex items-center justify-center transition hover:scale-105 border"
-                                   style="background:#faf5ff; color:#71277a; border-color:#e9d5ff;" title="Ver Dashboard de Ventas">
+                                   style="background:#faf5ff; color:#71277a; border-color:#e9d5ff;" title="Ver panel de ventas">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                         <rect x="3" y="3" width="7" height="9" rx="1.5"/>
                                         <rect x="14" y="3" width="7" height="5" rx="1.5"/>

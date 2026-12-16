@@ -695,7 +695,7 @@
                                     <select :name="`items[${idx}][motivo]`" x-model="it.motivo" required
                                             class="w-full px-3 py-2 rounded-xl border text-sm outline-none bg-white" style="border-color:#e7e0cc;">
                                         <option value="merma">Merma / Avería</option>
-                                        <option value="vencido">Producto vencido / Desecho</option>
+                                        <option value="vencido">Producto Vencido / Caducado</option>
                                         <option value="consumo_interno">Consumo interno</option>
                                         <option value="ajuste">Ajuste de inventario</option>
                                         <option value="venta">Venta</option>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Notificación de Tareas y Requerimientos · Zajuna Campo</title>
+<title>Notificación de Tareas y Requerimientos · {{ config('app.name') }}</title>
 <style>
   body {
     margin: 0;
@@ -200,7 +200,7 @@
     <div class="greeting">Hola, {{ $destinatario->name }}</div>
     <div class="intro">
       @if($esConsolidado)
-        A continuación te presentamos el resumen consolidado de las <strong>tareas y requerimientos pendientes</strong> en la plataforma Zajuna Campo:
+        A continuación te presentamos el resumen consolidado de las <strong>tareas y requerimientos pendientes</strong> en la plataforma {{ config('app.name') }}:
       @else
         Este es un recordatorio de las <strong>tareas y requerimientos asignados a tu cargo</strong> que se encuentran pendientes o próximos a vencer:
       @endif
@@ -349,7 +349,7 @@
     {{-- BOTÓN DE ACCIÓN --}}
     <div class="cta-container">
       <a href="{{ config('app.url') }}" class="cta-button">
-        Ingresar a Zajuna Campo →
+        Ingresar a {{ config('app.name') }} →
       </a>
     </div>
 
@@ -357,7 +357,7 @@
 
   {{-- FOOTER --}}
   <div class="footer">
-    <p><strong>Zajuna Campo · Sistema Integrado de Gestión</strong></p>
+    <p><strong>{{ config('app.name') }} · Sistema Integrado de Gestión</strong></p>
     <p>Servicio Nacional de Aprendizaje - SENA</p>
     <p style="font-size: 11px; color: #9aa193; margin-top: 8px;">
       Este correo es un recordatorio automático de tareas y requerimientos pendientes del sistema.

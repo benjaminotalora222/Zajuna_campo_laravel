@@ -51,12 +51,18 @@
                 </option>
             @endforeach
         </select>
+        <select name="anio"
+                class="rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:outline-none">
+            @foreach($anios as $a)
+                <option value="{{ $a }}" @selected($anio == $a)>{{ $a }}</option>
+            @endforeach
+        </select>
         <button type="submit"
                 class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition"
                 style="background:#71277a;">
             Filtrar
         </button>
-        @if(request('search') || request('mes'))
+        @if(request('search') || request('mes') || request('anio'))
             <a href="{{ route('proveedor.ventas.index') }}"
                class="px-5 py-2.5 rounded-xl text-sm font-semibold border border-gray-200 hover:bg-gray-50 transition text-center">
                 Limpiar
@@ -83,7 +89,7 @@
                             <th class="text-left px-5 py-3.5 font-semibold" style="color:#5a5a4f;">Fecha</th>
                             <th class="text-left px-5 py-3.5 font-semibold" style="color:#5a5a4f;">Cliente</th>
                             <th class="text-left px-5 py-3.5 font-semibold" style="color:#5a5a4f;">Productos</th>
-                            <th class="text-right px-5 py-3.5 font-semibold" style="color:#5a5a4f;">Total</th>
+                            <th class="text-right px-5 py-3.5 font-semibold" style="color:#5a5a4f;">Total de mis productos</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-50">
@@ -108,7 +114,7 @@
                                     </div>
                                 </td>
                                 <td class="px-5 py-3.5 text-right font-bold" style="color:#39a900;">
-                                    ${{ number_format($venta->total, 2) }}
+                                    ${{ number_format($venta->total_proveedor, 2) }}
                                 </td>
                             </tr>
                         @endforeach

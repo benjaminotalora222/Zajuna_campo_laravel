@@ -220,32 +220,36 @@
                     </div>
                     <div class="flex-1">
                         <h2 class="font-extrabold text-base mb-0.5">Seguridad</h2>
-                        <p class="text-xs mb-5" style="color:#5a5a4f;">Configura las opciones de seguridad de la plataforma.</p>
+                        <p class="text-xs mb-5" style="color:#5a5a4f;">Opciones de seguridad de la plataforma.</p>
+
+                        <div class="rounded-xl px-4 py-3 mb-2 text-xs font-semibold"
+                             style="background:#fffbeb; border:1px solid #fde68a; color:#92400e;">
+                            Estas opciones todavía no están disponibles en el sistema. Se muestran solo como referencia y no se guardan.
+                        </div>
 
                         <div class="divide-y" style="divide-color:#f3f0e8;">
 
                             @php
                                 $segItems = [
-                                    ['key' => 'seg_dos_pasos',         'label' => 'Autenticación en dos pasos', 'desc' => 'Añade una capa adicional de seguridad a tu cuenta.'],
-                                    ['key' => 'seg_sesion_automatica', 'label' => 'Sesión automática',          'desc' => 'Mantener la sesión iniciada en este dispositivo.'],
+                                    ['label' => 'Autenticación en dos pasos', 'desc' => 'Añade una capa adicional de seguridad a tu cuenta.'],
+                                    ['label' => 'Sesión automática',          'desc' => 'Mantener la sesión iniciada en este dispositivo.'],
                                 ];
                             @endphp
 
                             @foreach($segItems as $item)
-                            <div class="flex items-center justify-between py-4 gap-6">
+                            <div class="flex items-center justify-between py-4 gap-6 opacity-60">
                                 <div>
-                                    <p class="text-sm font-semibold">{{ $item['label'] }}</p>
+                                    <p class="text-sm font-semibold">{{ $item['label'] }}
+                                        <span class="ml-2 inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase"
+                                              style="background:#f3f4f6; color:#6b7280;">No disponible</span>
+                                    </p>
                                     <p class="text-xs mt-0.5" style="color:#5a5a4f;">{{ $item['desc'] }}</p>
                                 </div>
-                                <label class="relative inline-flex items-center cursor-pointer">
-                                    <input type="checkbox" name="{{ $item['key'] }}" value="1"
-                                           class="sr-only peer"
-                                           {{ ($config[$item['key']] ?? '0') === '1' ? 'checked' : '' }}>
-                                    <div class="w-11 h-6 rounded-full peer transition-colors
-                                                bg-gray-200 peer-checked:bg-zdorado
+                                <label class="relative inline-flex items-center cursor-not-allowed" title="No disponible">
+                                    <input type="checkbox" class="sr-only peer" disabled>
+                                    <div class="w-11 h-6 rounded-full bg-gray-200
                                                 after:content-[''] after:absolute after:top-0.5 after:left-0.5
-                                                after:bg-white after:rounded-full after:h-5 after:w-5
-                                                after:transition-all peer-checked:after:translate-x-5">
+                                                after:bg-white after:rounded-full after:h-5 after:w-5">
                                     </div>
                                 </label>
                             </div>

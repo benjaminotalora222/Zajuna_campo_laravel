@@ -32,7 +32,7 @@ class Consignacion extends Model
     {
         if ($this->stock_disponible <= 0) {
             $this->estado = 'agotado';
-        } elseif ($this->fecha_vencimiento && $this->fecha_vencimiento->diffInDays(now()) <= 30 && $this->fecha_vencimiento->isFuture()) {
+        } elseif ($this->fecha_vencimiento && $this->fecha_vencimiento->isFuture() && now()->diffInDays($this->fecha_vencimiento) <= 30) {
             $this->estado = 'proximo_vencer';
         } else {
             $this->estado = 'disponible';

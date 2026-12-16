@@ -7,6 +7,24 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Puesta en producción (Zajuna Campo)
+
+Pasos mínimos al instalar el sistema en el servidor real:
+
+1. **Modo producción.** En el `.env` del servidor: `APP_ENV=production`, `APP_DEBUG=false` y `LOG_LEVEL=warning`.
+   Con `APP_DEBUG=true` un error muestra el código y las rutas del servidor.
+2. **Nombre y logs.** `APP_NAME="Zajuna Campo"` y `LOG_STACK=daily` (un archivo de log por día, se guardan 14 días).
+   El nombre que se ve en las páginas y en los correos se cambia en *Configuración > General*.
+3. **Migraciones.** `php artisan migrate --force` (todas las migraciones nuevas solo agregan tablas o columnas).
+4. **Archivos públicos.** `php artisan storage:link` (una sola vez).
+5. **Tareas programadas.** El sistema envía recordatorios a las 08:00, revisa el stock mínimo cada hora y
+   desactiva productos vencidos a las 00:05. Para que corran hay que ejecutar el programador cada minuto:
+   - Linux (cron): `* * * * * cd /ruta/del/proyecto && php artisan schedule:run >> /dev/null 2>&1`
+   - Windows: una tarea del Programador de tareas que ejecute `php artisan schedule:run` cada minuto.
+6. **Correo.** Configura `MAIL_*` en el `.env` y pruébalo con `php artisan zajuna:probar-correo correo@ejemplo.com`.
+   Los recordatorios y las alertas respetan los interruptores de *Configuración > Notificaciones*.
+7. **Optimizar.** `php artisan config:cache`, `php artisan route:cache` y `php artisan view:cache`.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

@@ -25,7 +25,7 @@ $nombresMesArr = [1=>'Enero',2=>'Febrero',3=>'Marzo',4=>'Abril',5=>'Mayo',6=>'Ju
                     <rect x="14" y="12" width="7" height="9" rx="1.5"/>
                     <rect x="3" y="16" width="7" height="5" rx="1.5"/>
                 </svg>
-                <span>Dashboard de Ventas por Proveedor</span>
+                <span>Panel de ventas por proveedor</span>
             </a>
             {{-- Selector mes/año --}}
             <form method="GET" action="{{ route('superadmin.reportes.index') }}" class="flex items-center gap-2">

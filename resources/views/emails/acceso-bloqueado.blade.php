@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Acceso bloqueado · Zajuna Campo</title>
+<title>Acceso bloqueado · {{ config('app.name') }}</title>
 <style>
   body {
     margin: 0;
@@ -113,7 +113,7 @@
 
 <div class="container">
   <div class="header">
-    <p>Zajuna Campo · La Angostura</p>
+    <p>{{ config('app.name') }} · La Angostura</p>
     <h1>Acceso bloqueado</h1>
   </div>
 
@@ -137,7 +137,7 @@
   </div>
 
   <div class="footer">
-    &copy; {{ date('Y') }} Zajuna Campo · Servicio Nacional de Aprendizaje (SENA)<br>
+    &copy; {{ date('Y') }} {{ config('app.name') }} · Servicio Nacional de Aprendizaje (SENA)<br>
     Centro Agroindustrial La Angostura · Economía Popular y Campesina
   </div>
 </div>
